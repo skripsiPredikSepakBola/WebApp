@@ -1,0 +1,105 @@
+report_date=2026-11-30 label=MONITORING ONLY (do not flip until >= 2026-12-16 and >= 500 lineup matches) team_state_as_of=2026-11-29
+{
+  "status": "empty",
+  "freeze_date": "2026-11-18",
+  "domain_note": "Only finished matches in the 74 history competitions (plus tracked UEFA Nations League divisions) with lineups (>= 7 starters per team) are scored; unmapped rows are out-of-domain youth, women, lower-tier, or friendly matches.",
+  "all_finished_matches": 1944,
+  "mapped_matches": 229,
+  "skipped_unmapped": 1715,
+  "mapping_coverage": 0.1178,
+  "scored_matches": 0,
+  "coverage": 0.0,
+  "mapped_coverage": 0.0,
+  "by_competition": {
+    "BE1": {
+      "mapped": 3,
+      "scored": 0,
+      "lineup_rate": 0.0
+    },
+    "CL": {
+      "mapped": 26,
+      "scored": 0,
+      "lineup_rate": 0.0
+    },
+    "EL": {
+      "mapped": 1,
+      "scored": 0,
+      "lineup_rate": 0.0
+    },
+    "ES1": {
+      "mapped": 19,
+      "scored": 0,
+      "lineup_rate": 0.0
+    },
+    "FR1": {
+      "mapped": 25,
+      "scored": 0,
+      "lineup_rate": 0.0
+    },
+    "GB1": {
+      "mapped": 20,
+      "scored": 0,
+      "lineup_rate": 0.0
+    },
+    "IN1L": {
+      "mapped": 19,
+      "scored": 0,
+      "lineup_rate": 0.0
+    },
+    "IT1": {
+      "mapped": 32,
+      "scored": 0,
+      "lineup_rate": 0.0
+    },
+    "JAP1": {
+      "mapped": 2,
+      "scored": 0,
+      "lineup_rate": 0.0
+    },
+    "L1": {
+      "mapped": 18,
+      "scored": 0,
+      "lineup_rate": 0.0
+    },
+    "MLS1": {
+      "mapped": 8,
+      "scored": 0,
+      "lineup_rate": 0.0
+    },
+    "MYS1": {
+      "mapped": 9,
+      "scored": 0,
+      "lineup_rate": 0.0
+    },
+    "NL1": {
+      "mapped": 7,
+      "scored": 0,
+      "lineup_rate": 0.0
+    },
+    "PO1": {
+      "mapped": 5,
+      "scored": 0,
+      "lineup_rate": 0.0
+    },
+    "SE1": {
+      "mapped": 1,
+      "scored": 0,
+      "lineup_rate": 0.0
+    },
+    "SIN1": {
+      "mapped": 8,
+      "scored": 0,
+      "lineup_rate": 0.0
+    },
+    "THA1": {
+      "mapped": 13,
+      "scored": 0,
+      "lineup_rate": 0.0
+    },
+    "VIE1": {
+      "mapped": 13,
+      "scored": 0,
+      "lineup_rate": 0.0
+    }
+  }
+}
