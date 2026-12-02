@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="static/css/tokens.css?v=20261203a">
-<link rel="stylesheet" href="static/css/style.css?v=20261203a">
+<link rel="stylesheet" href="static/css/tokens.css?v=20261203b">
+<link rel="stylesheet" href="static/css/style.css?v=20261203b">
 </head>
 <body>
 <header class="top" role="banner">
@@ -361,43 +361,56 @@
       </div>
     </div>
 
+    <div class="ex-mobile-back-bar" id="ex-mobile-back-bar" hidden>
+      <button type="button" class="btn ghost btn-sm" id="ex-mobile-back-btn">&larr; Back to results</button>
+      <span class="ex-mobile-back-title" id="ex-mobile-back-title">Profile</span>
+    </div>
+
     <!-- SUB-TAB: PLAYERS -->
     <div id="ex-pane-players" class="ex-pane">
-      <div class="filter-bar">
+      <div class="ex-search-row">
         <input class="field" id="ex-p-q" type="search" placeholder="Search player, club, nationality" aria-label="Search players">
-        <div class="pill-bar inline" id="ex-p-status" role="group" aria-label="Filter by player status">
-          <button class="filter-pill active" data-status="active" type="button">Active players</button>
-          <button class="filter-pill" data-status="former" type="button">Legends &amp; former</button>
-          <button class="filter-pill" data-status="all" type="button">All</button>
-        </div>
-        <select class="field" id="ex-p-sort" aria-label="Sort players">
-          <option value="rating">Sort: Rating</option>
-          <option value="val">Sort: Market value</option>
-          <option value="goals">Sort: Career goals</option>
-          <option value="assists">Sort: Career assists</option>
-        </select>
-        <button class="btn ghost btn-sm" id="ex-p-clear-ctx" type="button" hidden></button>
+        <button type="button" class="btn ghost btn-sm ex-filter-toggle" id="ex-p-filter-btn" aria-expanded="false" aria-controls="ex-p-drawer">
+          <span>Filters</span>
+          <span class="ex-filter-badge" id="ex-p-filter-badge" hidden></span>
+        </button>
       </div>
-      <div class="pos-filter-wrap" id="ex-p-pos" role="group" aria-label="Filter by position or granular role">
-        <div class="pill-bar inline">
-          <button class="filter-pill active" data-pos="" type="button">All</button>
-          <button class="filter-pill" data-pos="GK" type="button">GK</button>
-          <button class="filter-pill" data-pos="DEF" type="button">DEF</button>
-          <button class="filter-pill" data-pos="MID" type="button">MID</button>
-          <button class="filter-pill" data-pos="ATT" type="button">ATT</button>
-          <span class="pill-sep" aria-hidden="true">|</span>
-          <button class="filter-pill sm" data-pos="CB" type="button">CB</button>
-          <button class="filter-pill sm" data-pos="LB" type="button">LB</button>
-          <button class="filter-pill sm" data-pos="RB" type="button">RB</button>
-          <button class="filter-pill sm" data-pos="CDM" type="button">CDM</button>
-          <button class="filter-pill sm" data-pos="CM" type="button">CM</button>
-          <button class="filter-pill sm" data-pos="CAM" type="button">CAM</button>
-          <button class="filter-pill sm" data-pos="LM" type="button">LM</button>
-          <button class="filter-pill sm" data-pos="RM" type="button">RM</button>
-          <button class="filter-pill sm" data-pos="LW" type="button">LW</button>
-          <button class="filter-pill sm" data-pos="RW" type="button">RW</button>
-          <button class="filter-pill sm" data-pos="CF" type="button">CF</button>
-          <button class="filter-pill sm" data-pos="ST" type="button">ST</button>
+      <div class="ex-filter-drawer" id="ex-p-drawer">
+        <div class="filter-bar">
+          <div class="pill-bar inline" id="ex-p-status" role="group" aria-label="Filter by player status">
+            <button class="filter-pill active" data-status="active" type="button">Active players</button>
+            <button class="filter-pill" data-status="former" type="button">Legends &amp; former</button>
+            <button class="filter-pill" data-status="all" type="button">All</button>
+          </div>
+          <select class="field" id="ex-p-sort" aria-label="Sort players">
+            <option value="rating">Sort: Rating</option>
+            <option value="val">Sort: Market value</option>
+            <option value="goals">Sort: Career goals</option>
+            <option value="assists">Sort: Career assists</option>
+          </select>
+          <button class="btn ghost btn-sm" id="ex-p-clear-ctx" type="button" hidden></button>
+        </div>
+        <div class="pos-filter-wrap" id="ex-p-pos" role="group" aria-label="Filter by position or granular role">
+          <div class="pill-bar inline">
+            <button class="filter-pill active" data-pos="" type="button">All</button>
+            <button class="filter-pill" data-pos="GK" type="button">GK</button>
+            <button class="filter-pill" data-pos="DEF" type="button">DEF</button>
+            <button class="filter-pill" data-pos="MID" type="button">MID</button>
+            <button class="filter-pill" data-pos="ATT" type="button">ATT</button>
+            <span class="pill-sep" aria-hidden="true">|</span>
+            <button class="filter-pill sm" data-pos="CB" type="button">CB</button>
+            <button class="filter-pill sm" data-pos="LB" type="button">LB</button>
+            <button class="filter-pill sm" data-pos="RB" type="button">RB</button>
+            <button class="filter-pill sm" data-pos="CDM" type="button">CDM</button>
+            <button class="filter-pill sm" data-pos="CM" type="button">CM</button>
+            <button class="filter-pill sm" data-pos="CAM" type="button">CAM</button>
+            <button class="filter-pill sm" data-pos="LM" type="button">LM</button>
+            <button class="filter-pill sm" data-pos="RM" type="button">RM</button>
+            <button class="filter-pill sm" data-pos="LW" type="button">LW</button>
+            <button class="filter-pill sm" data-pos="RW" type="button">RW</button>
+            <button class="filter-pill sm" data-pos="CF" type="button">CF</button>
+            <button class="filter-pill sm" data-pos="ST" type="button">ST</button>
+          </div>
         </div>
       </div>
       <div class="master-detail">
@@ -410,18 +423,26 @@
 
     <!-- SUB-TAB: CLUBS -->
     <div id="ex-pane-clubs" class="ex-pane" hidden>
-      <div class="filter-bar">
+      <div class="ex-search-row">
         <input class="field" id="ex-c-q" type="search" placeholder="Search club, stadium, coach" aria-label="Search clubs">
-        <select class="field" id="ex-c-comp" aria-label="Filter clubs by league">
-          <option value="">All competitions</option>
-        </select>
-        <select class="field" id="ex-c-sort" aria-label="Sort clubs">
-          <option value="total_val">Sort: Squad value</option>
-          <option value="avg_rating">Sort: Avg rating</option>
-          <option value="squad_size">Sort: Squad size</option>
-          <option value="name">Sort: Name</option>
-        </select>
-        <button class="btn ghost btn-sm" id="ex-c-clear-ctx" type="button" hidden></button>
+        <button type="button" class="btn ghost btn-sm ex-filter-toggle" id="ex-c-filter-btn" aria-expanded="false" aria-controls="ex-c-drawer">
+          <span>Filters</span>
+          <span class="ex-filter-badge" id="ex-c-filter-badge" hidden></span>
+        </button>
+      </div>
+      <div class="ex-filter-drawer" id="ex-c-drawer">
+        <div class="filter-bar">
+          <select class="field" id="ex-c-comp" aria-label="Filter clubs by league">
+            <option value="">All competitions</option>
+          </select>
+          <select class="field" id="ex-c-sort" aria-label="Sort clubs">
+            <option value="total_val">Sort: Squad value</option>
+            <option value="avg_rating">Sort: Avg rating</option>
+            <option value="squad_size">Sort: Squad size</option>
+            <option value="name">Sort: Name</option>
+          </select>
+          <button class="btn ghost btn-sm" id="ex-c-clear-ctx" type="button" hidden></button>
+        </div>
       </div>
       <div class="master-detail">
         <div class="master-list" id="ex-c-list" aria-label="Club search results"></div>
@@ -433,22 +454,30 @@
 
     <!-- SUB-TAB: COUNTRIES -->
     <div id="ex-pane-countries" class="ex-pane" hidden>
-      <div class="filter-bar">
+      <div class="ex-search-row">
         <input class="field" id="ex-n-q" type="search" placeholder="Search country or national team" aria-label="Search countries">
-        <div class="pill-bar inline" id="ex-n-conf" role="group" aria-label="Filter by confederation">
-          <button class="filter-pill active" data-conf="" type="button">All</button>
-          <button class="filter-pill" data-conf="AFC" type="button">AFC</button>
-          <button class="filter-pill" data-conf="UEFA" type="button">UEFA</button>
-          <button class="filter-pill" data-conf="CONMEBOL" type="button">CONMEBOL</button>
-          <button class="filter-pill" data-conf="CAF" type="button">CAF</button>
-          <button class="filter-pill" data-conf="CONCACAF" type="button">CONCACAF</button>
-        </div>
-        <div class="pill-bar inline" id="ex-n-sea" aria-label="Quick Southeast Asia countries">
-          <button class="chip btn-sm" data-country="Indonesia" type="button">Indonesia</button>
-          <button class="chip btn-sm" data-country="Thailand" type="button">Thailand</button>
-          <button class="chip btn-sm" data-country="Malaysia" type="button">Malaysia</button>
-          <button class="chip btn-sm" data-country="Vietnam" type="button">Vietnam</button>
-          <button class="chip btn-sm" data-country="Singapore" type="button">Singapore</button>
+        <button type="button" class="btn ghost btn-sm ex-filter-toggle" id="ex-n-filter-btn" aria-expanded="false" aria-controls="ex-n-drawer">
+          <span>Filters</span>
+          <span class="ex-filter-badge" id="ex-n-filter-badge" hidden></span>
+        </button>
+      </div>
+      <div class="ex-filter-drawer" id="ex-n-drawer">
+        <div class="filter-bar">
+          <div class="pill-bar inline" id="ex-n-conf" role="group" aria-label="Filter by confederation">
+            <button class="filter-pill active" data-conf="" type="button">All</button>
+            <button class="filter-pill" data-conf="AFC" type="button">AFC</button>
+            <button class="filter-pill" data-conf="UEFA" type="button">UEFA</button>
+            <button class="filter-pill" data-conf="CONMEBOL" type="button">CONMEBOL</button>
+            <button class="filter-pill" data-conf="CAF" type="button">CAF</button>
+            <button class="filter-pill" data-conf="CONCACAF" type="button">CONCACAF</button>
+          </div>
+          <div class="pill-bar inline" id="ex-n-sea" aria-label="Quick Southeast Asia countries">
+            <button class="chip btn-sm" data-country="Indonesia" type="button">Indonesia</button>
+            <button class="chip btn-sm" data-country="Thailand" type="button">Thailand</button>
+            <button class="chip btn-sm" data-country="Malaysia" type="button">Malaysia</button>
+            <button class="chip btn-sm" data-country="Vietnam" type="button">Vietnam</button>
+            <button class="chip btn-sm" data-country="Singapore" type="button">Singapore</button>
+          </div>
         </div>
       </div>
       <div class="master-detail">
@@ -557,6 +586,6 @@
 
 <div class="tok-ctx-menu" id="tok-ctx-menu" role="menu" hidden></div>
 
-<script src="static/js/app.js?v=20261203a"></script>
+<script src="static/js/app.js?v=20261203b"></script>
 </body>
 </html>

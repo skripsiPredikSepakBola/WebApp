@@ -16,6 +16,7 @@
 html {
   scroll-behavior: smooth;
   overflow-x: clip;
+  scrollbar-gutter: stable;
   background-color: var(--bg);
 }
 
@@ -2932,6 +2933,54 @@ tr.zone-rel td:first-child { box-shadow: inset 3px 0 0 var(--negative); }
   min-width: 170px;
 }
 
+.ex-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.ex-search-row .field {
+  flex: 1;
+  min-width: 0;
+}
+
+.ex-filter-toggle {
+  display: none;
+}
+
+.ex-filter-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  background-color: var(--ink);
+  color: var(--surface);
+}
+
+.ex-filter-drawer {
+  display: block;
+}
+
+.ex-mobile-back-bar {
+  display: none;
+}
+
+.ex-mobile-back-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .master-detail {
   display: grid;
   grid-template-columns: 360px minmax(0, 1fr);
@@ -3861,7 +3910,34 @@ dialog::backdrop {
     grid-template-columns: minmax(0, 1fr);
   }
   .master-list {
-    max-height: 320px;
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
+  }
+  #view-explorer .master-detail .detail-panel {
+    display: none;
+  }
+  #view-explorer.ex-mobile-detail-open .ex-mobile-back-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    position: sticky;
+    top: 56px;
+    z-index: 20;
+    background-color: var(--bg);
+    padding: 8px 0 10px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  #view-explorer.ex-mobile-detail-open .view-head,
+  #view-explorer.ex-mobile-detail-open .ex-search-row,
+  #view-explorer.ex-mobile-detail-open .ex-filter-drawer,
+  #view-explorer.ex-mobile-detail-open .master-list {
+    display: none;
+  }
+  #view-explorer.ex-mobile-detail-open .master-detail .detail-panel {
+    display: block;
+    min-height: 0;
   }
 }
 
@@ -4094,6 +4170,45 @@ dialog::backdrop {
   .filter-bar select {
     width: 100%;
     min-width: 0;
+  }
+
+  #view-explorer .view-head {
+    gap: 10px;
+  }
+
+  .ex-filter-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .ex-filter-toggle.has-active {
+    border-color: var(--ink);
+    background-color: var(--surface-raised);
+  }
+
+  .ex-filter-drawer {
+    display: none;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-card);
+    background-color: var(--surface);
+  }
+
+  .ex-filter-drawer.is-open {
+    display: block;
+  }
+
+  .ex-filter-drawer .filter-bar {
+    margin-bottom: 8px;
+  }
+
+  .ex-filter-drawer .pos-filter-wrap {
+    margin-bottom: 0;
   }
 
   #ex-p-pos .pill-bar,

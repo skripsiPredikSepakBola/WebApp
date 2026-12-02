@@ -2759,8 +2759,60 @@ function wireLeaguesView() {
 // =========================================================================
 // TAB 3: SCOUTING & INSPECTOR
 // =========================================================================
+let exMobileScrollY = 0;
+
+function openExplorerMobileDetail(label) {
+  const view = $('view-explorer');
+  const bar = $('ex-mobile-back-bar');
+  const title = $('ex-mobile-back-title');
+  if (title && label) title.textContent = label;
+  if (!view || !matchMedia('(max-width: 1020px)').matches) return;
+  if (!view.classList.contains('ex-mobile-detail-open')) {
+    exMobileScrollY = window.scrollY;
+  }
+  view.classList.add('ex-mobile-detail-open');
+  if (bar) bar.hidden = false;
+  window.scrollTo(0, 0);
+}
+
+function closeExplorerMobileDetail(restoreScroll = true) {
+  const view = $('view-explorer');
+  const bar = $('ex-mobile-back-bar');
+  if (view) view.classList.remove('ex-mobile-detail-open');
+  if (bar) bar.hidden = true;
+  if (restoreScroll && matchMedia('(max-width: 1020px)').matches) {
+    window.scrollTo(0, exMobileScrollY);
+  }
+}
+
+function updateExplorerFilterBadges() {
+  const setBadge = (btnId, badgeId, count) => {
+    const btn = $(btnId), badge = $(badgeId);
+    if (btn) btn.classList.toggle('has-active', count > 0);
+    if (badge) {
+      badge.textContent = String(count);
+      badge.hidden = count === 0;
+    }
+  };
+  const pStatus = document.querySelector('#ex-p-status .filter-pill.active')?.dataset.status || 'active';
+  const pSort = $('ex-p-sort')?.value || 'rating';
+  const pPos = document.querySelector('#ex-p-pos .filter-pill.active')?.dataset.pos || '';
+  const pCount = (pStatus !== 'active' ? 1 : 0) + (pSort !== 'rating' ? 1 : 0) + (pPos !== '' ? 1 : 0) + ((exPlayersCtx.club || exPlayersCtx.nat) ? 1 : 0);
+  setBadge('ex-p-filter-btn', 'ex-p-filter-badge', pCount);
+
+  const cComp = $('ex-c-comp')?.value || '';
+  const cSort = $('ex-c-sort')?.value || 'total_val';
+  const cCount = (cComp !== '' ? 1 : 0) + (cSort !== 'total_val' ? 1 : 0) + (exClubsCtx.country ? 1 : 0);
+  setBadge('ex-c-filter-btn', 'ex-c-filter-badge', cCount);
+
+  const nConf = document.querySelector('#ex-n-conf .filter-pill.active')?.dataset.conf || '';
+  const nCount = nConf !== '' ? 1 : 0;
+  setBadge('ex-n-filter-btn', 'ex-n-filter-badge', nCount);
+}
+
 function switchExplorerSub(sub) {
   activeExSub = sub;
+  closeExplorerMobileDetail(false);
   document.querySelectorAll('#ex-subtabs .seg-btn').forEach(b => {
     const on = b.dataset.sub === sub;
     b.classList.toggle('active', on);
@@ -2828,12 +2880,14 @@ async function openPlayerInspector(playerId) {
   if (!playerId) return;
   switchView('explorer');
   switchExplorerSub('players');
+  openExplorerMobileDetail('Player profile');
   const panel = $('ex-p-detail');
   panel.innerHTML = '<p class="empty-msg">Loading player profile and snapshot timeline...</p>';
   try {
     const d = await fetch(`/api/explore/player/${playerId}`).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
     if (d.status && d.status !== 'success') throw new Error(d.message || 'Player not found');
     currentPlayerDetail = d;
+    if (d.player?.name && $('ex-mobile-back-title')) $('ex-mobile-back-title').textContent = d.player.name;
     document.querySelectorAll('#ex-p-list .entity-card').forEach(c => c.classList.toggle('active', +c.dataset.pid === playerId));
     renderPlayerDetail(d);
   } catch (e) {
@@ -3058,6 +3112,7 @@ async function openClubInspector(clubName, clubId = null) {
   if (!clubName && !clubId) return;
   switchView('explorer');
   switchExplorerSub('clubs');
+  openExplorerMobileDetail(clubName || 'Club profile');
   const panel = $('ex-c-detail');
   panel.innerHTML = '<p class="empty-msg">Loading club details, season records, and roster...</p>';
   try {
@@ -3067,6 +3122,7 @@ async function openClubInspector(clubName, clubId = null) {
     const d = await fetch(`/api/explore/club?${params}`).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
     if (d.status && d.status !== 'success') throw new Error(d.message || 'Club not found');
     currentClubDetail = d;
+    if (d.club?.name && $('ex-mobile-back-title')) $('ex-mobile-back-title').textContent = d.club.name;
     document.querySelectorAll('#ex-c-list .entity-card').forEach(c => c.classList.toggle('active', c.dataset.cname === d.club?.name));
     renderClubDetail(d);
   } catch (e) {
@@ -3204,12 +3260,14 @@ async function openCountryInspector(countryName) {
   if (!countryName) return;
   switchView('explorer');
   switchExplorerSub('countries');
+  openExplorerMobileDetail(countryName || 'Country profile');
   const panel = $('ex-n-detail');
   panel.innerHTML = '<p class="empty-msg">Loading country profile, leagues, and top players...</p>';
   try {
     const d = await fetch(`/api/explore/country?name=${encodeURIComponent(countryName)}`).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
     if (d.status && d.status !== 'success') throw new Error(d.message || 'Country not found');
     currentCountryDetail = d;
+    if (d.country?.name && $('ex-mobile-back-title')) $('ex-mobile-back-title').textContent = d.country.name;
     document.querySelectorAll('#ex-n-list .entity-card').forEach(c => c.classList.toggle('active', c.dataset.nname === d.country?.name));
     renderCountryDetail(d);
   } catch (e) {
@@ -3293,6 +3351,21 @@ function renderCountryDetail(d) {
 }
 
 function wireExplorerView() {
+  if ($('ex-mobile-back-btn')) $('ex-mobile-back-btn').onclick = () => closeExplorerMobileDetail(true);
+
+  [
+    ['ex-p-filter-btn', 'ex-p-drawer'],
+    ['ex-c-filter-btn', 'ex-c-drawer'],
+    ['ex-n-filter-btn', 'ex-n-drawer'],
+  ].forEach(([btnId, drawerId]) => {
+    const btn = $(btnId), drawer = $(drawerId);
+    if (!btn || !drawer) return;
+    btn.onclick = () => {
+      const open = drawer.classList.toggle('is-open');
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+  });
+
   if ($('ex-subtabs')) $('ex-subtabs').onclick = e => {
     const b = e.target.closest('button[data-sub]');
     if (b) switchExplorerSub(b.dataset.sub);
@@ -3300,27 +3373,29 @@ function wireExplorerView() {
 
   let pTimer = null, cTimer = null, nTimer = null;
   if ($('ex-p-q')) $('ex-p-q').addEventListener('input', () => { clearTimeout(pTimer); pTimer = setTimeout(searchExplorerPlayers, 180); });
-  if ($('ex-p-sort')) $('ex-p-sort').onchange = searchExplorerPlayers;
+  if ($('ex-p-sort')) $('ex-p-sort').onchange = () => { updateExplorerFilterBadges(); searchExplorerPlayers(); };
   if ($('ex-p-status')) $('ex-p-status').onclick = e => {
     const b = e.target.closest('button[data-status]'); if (!b) return;
     document.querySelectorAll('#ex-p-status .filter-pill').forEach(x => x.classList.toggle('active', x === b));
+    updateExplorerFilterBadges();
     searchExplorerPlayers();
   };
   if ($('ex-p-pos')) $('ex-p-pos').onclick = e => {
     const b = e.target.closest('button[data-pos]'); if (!b) return;
     document.querySelectorAll('#ex-p-pos .filter-pill').forEach(x => x.classList.toggle('active', x === b));
+    updateExplorerFilterBadges();
     searchExplorerPlayers();
   };
-  if ($('ex-p-clear-ctx')) $('ex-p-clear-ctx').onclick = () => { exPlayersCtx = { club: '', nat: '' }; searchExplorerPlayers(); };
+  if ($('ex-p-clear-ctx')) $('ex-p-clear-ctx').onclick = () => { exPlayersCtx = { club: '', nat: '' }; updateExplorerFilterBadges(); searchExplorerPlayers(); };
   if ($('ex-p-list')) $('ex-p-list').onclick = e => {
     const b = e.target.closest('button[data-pid]');
     if (b) openPlayerInspector(+b.dataset.pid);
   };
 
   if ($('ex-c-q')) $('ex-c-q').addEventListener('input', () => { clearTimeout(cTimer); cTimer = setTimeout(searchExplorerClubs, 180); });
-  if ($('ex-c-comp')) $('ex-c-comp').onchange = searchExplorerClubs;
-  if ($('ex-c-sort')) $('ex-c-sort').onchange = searchExplorerClubs;
-  if ($('ex-c-clear-ctx')) $('ex-c-clear-ctx').onclick = () => { exClubsCtx = { country: '' }; searchExplorerClubs(); };
+  if ($('ex-c-comp')) $('ex-c-comp').onchange = () => { updateExplorerFilterBadges(); searchExplorerClubs(); };
+  if ($('ex-c-sort')) $('ex-c-sort').onchange = () => { updateExplorerFilterBadges(); searchExplorerClubs(); };
+  if ($('ex-c-clear-ctx')) $('ex-c-clear-ctx').onclick = () => { exClubsCtx = { country: '' }; updateExplorerFilterBadges(); searchExplorerClubs(); };
   if ($('ex-c-list')) $('ex-c-list').onclick = e => {
     const b = e.target.closest('button[data-cname]');
     if (b) openClubInspector(b.dataset.cname, b.dataset.cid ? +b.dataset.cid : null);
@@ -3330,6 +3405,7 @@ function wireExplorerView() {
   if ($('ex-n-conf')) $('ex-n-conf').onclick = e => {
     const b = e.target.closest('button[data-conf]'); if (!b) return;
     document.querySelectorAll('#ex-n-conf .filter-pill').forEach(x => x.classList.toggle('active', x === b));
+    updateExplorerFilterBadges();
     searchExplorerCountries();
   };
   if ($('ex-n-sea')) $('ex-n-sea').onclick = e => {
@@ -3340,6 +3416,7 @@ function wireExplorerView() {
     const b = e.target.closest('button[data-nname]');
     if (b) openCountryInspector(b.dataset.nname);
   };
+  updateExplorerFilterBadges();
 }
 
 // =========================================================================
