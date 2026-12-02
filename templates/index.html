@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="static/css/tokens.css?v=20261127a">
-<link rel="stylesheet" href="static/css/style.css?v=20261127a">
+<link rel="stylesheet" href="static/css/tokens.css?v=20261203a">
+<link rel="stylesheet" href="static/css/style.css?v=20261203a">
 </head>
 <body>
 <header class="top" role="banner">
@@ -468,14 +468,14 @@
         <p class="sub">Previous results, live fixtures, and upcoming matches across tracked leagues</p>
       </div>
       <div class="cal-controls">
-        <button class="btn ghost btn-sm" id="cal-prev" type="button" aria-label="Previous month">Prev</button>
+        <button class="btn ghost btn-sm cal-nav-btn" id="cal-prev" type="button" aria-label="Previous month">&#8249;</button>
         <span class="cal-month-title" id="cal-month-label">November 2026</span>
-        <button class="btn ghost btn-sm" id="cal-next" type="button" aria-label="Next month">Next</button>
+        <button class="btn ghost btn-sm cal-nav-btn" id="cal-next" type="button" aria-label="Next month">&#8250;</button>
         <button class="btn btn-sm" id="cal-today" type="button">Today</button>
       </div>
     </div>
 
-    <div class="kpi-strip" id="cal-kpis"></div>
+    <div class="kpi-strip cal-kpis" id="cal-kpis"></div>
     <div class="state-banner" id="cal-status" hidden></div>
 
     <div class="cal-layout">
@@ -485,8 +485,8 @@
         </div>
         <div class="cal-grid" id="cal-grid" role="grid" aria-label="Monthly match calendar"></div>
         <div class="cal-legend">
-          <span><i class="cal-dot finished"></i>Previous / FT</span>
-          <span><i class="cal-dot live"></i>Live / Today</span>
+          <span><i class="cal-dot finished"></i>Finished</span>
+          <span><i class="cal-dot live"></i>Live</span>
           <span><i class="cal-dot upcoming"></i>Upcoming</span>
         </div>
       </div>
@@ -557,6 +557,6 @@
 
 <div class="tok-ctx-menu" id="tok-ctx-menu" role="menu" hidden></div>
 
-<script src="static/js/app.js?v=20261127a"></script>
+<script src="static/js/app.js?v=20261203a"></script>
 </body>
 </html>

@@ -3434,15 +3434,16 @@ function renderCalendarGrid() {
     const info = daysMap[dStr];
     const isToday = dStr === todayStr;
     const isSel = dStr === calSelectedDate && calScope === 'day';
-    const badges = info ? [
-      info.finished ? `<span class="cal-cnt finished" title="${info.finished} previous">${info.finished} FT</span>` : '',
-      info.live ? `<span class="cal-cnt live" title="${info.live} live">${info.live} LIVE</span>` : '',
-      info.upcoming ? `<span class="cal-cnt upcoming" title="${info.upcoming} upcoming">${info.upcoming} UP</span>` : '',
+    const total = (info?.finished || 0) + (info?.live || 0) + (info?.upcoming || 0);
+    const dots = total ? [
+      info.finished ? '<i class="cal-dot finished"></i>' : '',
+      info.live ? '<i class="cal-dot live"></i>' : '',
+      info.upcoming ? '<i class="cal-dot upcoming"></i>' : '',
     ].filter(Boolean).join('') : '';
     cells.push(`
-      <button type="button" class="cal-day ${isToday ? 'is-today' : ''} ${isSel ? 'selected' : ''}" data-date="${dStr}" role="gridcell" aria-selected="${isSel}">
-        <div class="cal-day-num"><span>${day}</span>${isToday ? '<span class="cal-today-tag">Today</span>' : ''}</div>
-        <div class="cal-badges">${badges}</div>
+      <button type="button" class="cal-day ${isToday ? 'is-today' : ''} ${isSel ? 'selected' : ''} ${total ? 'has-matches' : 'is-empty'}" data-date="${dStr}" role="gridcell" aria-selected="${isSel}" aria-label="${dStr}${total ? `, ${total} matches` : ', no matches'}">
+        <span class="cal-day-num">${day}</span>
+        ${total ? `<span class="cal-day-meta"><span class="cal-day-total">${total}</span><span class="cal-dots">${dots}</span></span>` : '<span class="cal-day-meta" aria-hidden="true"></span>'}
       </button>`);
   }
   grid.innerHTML = cells.join('');
@@ -3475,25 +3476,54 @@ function renderCalendarMatches() {
     rows = rows.filter(m => `${m.home_team} ${m.away_team} ${m.league}`.toLowerCase().includes(q));
   }
 
-  list.innerHTML = rows.length ? rows.slice(0, 200).map(m => {
-    const scoreTxt = (m.bucket !== 'upcoming' && m.home_goals != null && m.away_goals != null)
-      ? `${m.home_goals} - ${m.away_goals}`
-      : 'vs';
-    const koTime = formatKickoffTime(m.match_date);
-    const badgeLbl = m.bucket === 'finished' ? (m.status || 'FT') : (m.bucket === 'live' ? (m.status || 'LIVE') : 'UPCOMING');
-    return `
-      <div class="cal-match-row">
-        <div>
-          <div class="cal-match-meta">
-            <span class="cal-status-badge ${escRaw(m.bucket)}">${escRaw(badgeLbl)}</span>
-            <span>${escRaw(m.date)}${koTime ? ` · ${escRaw(koTime)}` : ''}</span>
-            <span>${escRaw(m.league)}</span>
+  if (!rows.length) {
+    list.innerHTML = '<p class="empty-msg">No matches recorded for this selection. Try another day or switch to Upcoming / Previous.</p>';
+    return;
+  }
+
+  const showDate = calScope !== 'day' && calScope !== 'today';
+  const groups = new Map();
+  for (const m of rows.slice(0, 200)) {
+    const lg = m.league || 'Other Competitions';
+    if (!groups.has(lg)) groups.set(lg, []);
+    groups.get(lg).push(m);
+  }
+
+  const html = [];
+  for (const [league, items] of groups.entries()) {
+    const rowsHtml = items.map(m => {
+      const scoreTxt = (m.bucket !== 'upcoming' && m.home_goals != null && m.away_goals != null)
+        ? `${m.home_goals} - ${m.away_goals}`
+        : 'vs';
+      const koTime = formatKickoffTime(m.match_date);
+      const badgeLbl = m.bucket === 'finished' ? (m.status || 'FT') : (m.bucket === 'live' ? (m.status || 'LIVE') : (koTime || 'Upcoming'));
+      const dateMeta = showDate ? `<span>${escRaw(m.date)}${m.bucket !== 'upcoming' && koTime ? ` &middot; ${escRaw(koTime)}` : ''}</span>` : (m.bucket !== 'upcoming' && koTime ? `<span>${escRaw(koTime)}</span>` : '');
+      return `
+        <div class="cal-match-row">
+          <div class="cal-match-info">
+            <div class="cal-match-meta">
+              <span class="cal-status-badge ${escRaw(m.bucket)}">${escRaw(badgeLbl)}</span>
+              ${dateMeta}
+            </div>
+            <div class="cal-match-line">
+              <span class="cal-team home">${escRaw(m.home_team)}</span>
+              <span class="cal-score ${m.bucket === 'upcoming' ? 'is-vs' : ''}">${scoreTxt}</span>
+              <span class="cal-team away">${escRaw(m.away_team)}</span>
+            </div>
           </div>
-          <div class="cal-match-teams">${escRaw(m.home_team)} <span>${scoreTxt}</span> ${escRaw(m.away_team)}</div>
+          <button type="button" class="btn ghost btn-xs cal-predict-btn" data-cal-h="${escRaw(m.home_team)}" data-cal-a="${escRaw(m.away_team)}">Predict</button>
+        </div>`;
+    }).join('');
+    html.push(`
+      <div class="cal-league-group">
+        <div class="cal-league-head">
+          <span class="cal-league-name">${escRaw(league)}</span>
+          <span class="cal-league-cnt">${items.length}</span>
         </div>
-        <button type="button" class="btn ghost btn-sm" data-cal-h="${escRaw(m.home_team)}" data-cal-a="${escRaw(m.away_team)}">Predict</button>
-      </div>`;
-  }).join('') : '<p class="empty-msg">No matches recorded for this selection. Try another day or switch to Upcoming / Previous.</p>';
+        <div class="cal-league-rows">${rowsHtml}</div>
+      </div>`);
+  }
+  list.innerHTML = html.join('');
 }
 
 function wireCalendarView() {
