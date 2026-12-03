@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="static/css/tokens.css?v=20261203b">
-<link rel="stylesheet" href="static/css/style.css?v=20261203b">
+<link rel="stylesheet" href="static/css/tokens.css?v=20261203c">
+<link rel="stylesheet" href="static/css/style.css?v=20261203c">
 </head>
 <body>
 <header class="top" role="banner">
@@ -61,7 +61,7 @@
 
 <main>
   <!-- VIEW 1: MATCH PREDICTOR -->
-  <div id="view-predictor" class="workspace-view" role="tabpanel" aria-labelledby="tab-predictor">
+  <div id="view-predictor" class="workspace-view" data-pred-tab="forecast" role="tabpanel" aria-labelledby="tab-predictor">
     <div class="quick-bar">
       <span class="quick-label">Featured fixtures</span>
       <div class="quick" id="quick-fixtures" aria-label="Example matches">
@@ -75,19 +75,26 @@
     </div>
 
     <div class="predictor-workbench">
+      <div class="setup-bar">
+        <div class="picker home" id="pick-home"></div>
+        <div class="swap-col">
+          <span class="vs">vs</span>
+          <button id="swap-sides-btn" class="btn-swap" type="button" title="Swap home and away sides">
+            <svg class="swap-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3L4 7l4 4"/><path d="M4 7h16"/><path d="M16 21l4-4-4-4"/><path d="M20 17H4"/></svg>
+            <span>Swap sides</span>
+          </button>
+        </div>
+        <div class="picker away" id="pick-away"></div>
+      </div>
+
+      <div class="seg-tabs pred-mob-tabs" id="pred-mob-tabs" role="tablist" aria-label="Predictor sections">
+        <button type="button" class="seg-btn active" role="tab" data-pred-tab="forecast" aria-selected="true">Forecast</button>
+        <button type="button" class="seg-btn" role="tab" data-pred-tab="lineups" aria-selected="false">Lineups</button>
+        <button type="button" class="seg-btn" role="tab" data-pred-tab="analysis" aria-selected="false">Analysis</button>
+      </div>
+
       <!-- LEFT COLUMN: TACTICAL LINEUP WORKBENCH -->
       <div class="workbench-main" id="analyst-deck">
-        <div class="setup-bar">
-          <div class="picker home" id="pick-home"></div>
-          <div class="swap-col">
-            <span class="vs">vs</span>
-            <button id="swap-sides-btn" class="btn-swap" type="button" title="Swap home and away sides">
-              <svg class="swap-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3L4 7l4 4"/><path d="M4 7h16"/><path d="M16 21l4-4-4-4"/><path d="M20 17H4"/></svg>
-              <span>Swap sides</span>
-            </button>
-          </div>
-          <div class="picker away" id="pick-away"></div>
-        </div>
 
         <div class="whatif-wrap">
           <button type="button" class="whatif-toggle-btn" id="whatif-toggle" aria-expanded="false" aria-controls="whatif-bar">
@@ -586,6 +593,6 @@
 
 <div class="tok-ctx-menu" id="tok-ctx-menu" role="menu" hidden></div>
 
-<script src="static/js/app.js?v=20261203b"></script>
+<script src="static/js/app.js?v=20261203c"></script>
 </body>
 </html>

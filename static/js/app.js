@@ -352,6 +352,12 @@ async function init() {
     }
   });
 
+  if ($('pred-mob-tabs')) {
+    $('pred-mob-tabs').onclick = e => {
+      const b = e.target.closest('button[data-pred-tab]');
+      if (b) switchPredictorMobileTab(b.dataset.predTab);
+    };
+  }
   if ($('pitch-view-tabs')) {
     $('pitch-view-tabs').onclick = e => {
       const b = e.target.closest('button[data-pitch-view]');
@@ -625,6 +631,7 @@ function wireSyncModal() {
     $('sync-dlg-jump').onclick = () => {
       dlg.close();
       switchView('predictor');
+      if (matchMedia('(max-width: 1119px)').matches) switchPredictorMobileTab('analysis');
       const results = $('analyst-results');
       if (results && results.hidden && last) results.hidden = false;
       const target = ($('thesis-sync-card') && !results?.hidden) ? $('thesis-sync-card') : ($('analyst-deck') || $('view-predictor'));
@@ -1091,10 +1098,31 @@ async function applySnapshot(side = null, forceKeepLineup = false) {
   } catch (e) { console.error(e); }
 }
 
+function switchPredictorMobileTab(tab) {
+  const view = $('view-predictor');
+  if (view) view.dataset.predTab = tab;
+  document.querySelectorAll('#pred-mob-tabs .seg-btn').forEach(b => {
+    const on = b.dataset.predTab === tab;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  if (tab === 'lineups') {
+    renderPitch();
+  }
+}
+
 function shortTeamLabel(t) {
   const raw = (T[t].name || t).replace(/ \(National Team\)/i, '').trim();
-  const s = short(raw);
-  return s.length > 14 ? raw.slice(0, 13) + '…' : (raw.length <= 14 ? raw : s);
+  if (!raw) return t;
+  if (raw.length <= 13) return raw;
+  const stripped = raw
+    .replace(/^(FC|CF|AC|SC|AS|SS|CD|UD|RC|CA|AFC|SV|BV|RB)\s+/i, '')
+    .replace(/\s+(FC|CF|SC|AFC)$/i, '')
+    .trim();
+  if (stripped.length <= 13) return stripped;
+  const first = stripped.split(/\s+/)[0];
+  if (first && first.length >= 4 && first.length <= 13) return first;
+  return stripped.slice(0, 12) + '…';
 }
 
 function playerAt(ref) {

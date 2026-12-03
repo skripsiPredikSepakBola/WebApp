@@ -465,6 +465,10 @@ select.field option {
   align-items: start;
 }
 
+.seg-tabs.pred-mob-tabs {
+  display: none;
+}
+
 .workbench-main,
 .workbench-rail {
   min-width: 0;
@@ -473,20 +477,65 @@ select.field option {
 @media (min-width: 1120px) {
   .predictor-workbench {
     grid-template-columns: minmax(0, 1.62fr) minmax(340px, 1fr);
-    gap: 24px;
+    grid-template-areas:
+      "setup rail"
+      "deck  rail";
+    gap: 12px 24px;
     align-items: start;
   }
 
+  .predictor-workbench > .setup-bar {
+    grid-area: setup;
+    margin-bottom: 0;
+  }
+
+  .workbench-main {
+    grid-area: deck;
+  }
+
   .workbench-rail {
+    grid-area: rail;
     position: sticky;
     top: 72px;
   }
 }
 
 @media (max-width: 1119px) {
+  .predictor-workbench {
+    gap: 12px;
+  }
+
+  .predictor-workbench > .setup-bar {
+    margin-bottom: 0;
+  }
+
+  .seg-tabs.pred-mob-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+
   .workbench-rail {
-    order: -1;
     position: static;
+  }
+
+  #view-predictor[data-pred-tab="forecast"] .workbench-main,
+  #view-predictor[data-pred-tab="forecast"] #analyst-results {
+    display: none !important;
+  }
+
+  #view-predictor[data-pred-tab="lineups"] .workbench-rail,
+  #view-predictor[data-pred-tab="lineups"] #analyst-results {
+    display: none !important;
+  }
+
+  #view-predictor[data-pred-tab="analysis"] .workbench-rail,
+  #view-predictor[data-pred-tab="analysis"] .workbench-main {
+    display: none !important;
+  }
+
+  #view-predictor[data-pred-tab="analysis"] #analyst-results {
+    margin-top: 12px;
   }
 }
 
@@ -781,7 +830,7 @@ h4 {
 
 .exec-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   margin-top: 12px;
 }
@@ -791,6 +840,8 @@ h4 {
   border: 1px solid var(--border);
   border-radius: var(--r-card);
   padding: 16px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .card-label {
@@ -802,10 +853,10 @@ h4 {
 }
 
 .exec-card .big {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: center;
-  gap: 12px;
+  gap: 10px;
   font-size: 28px;
   font-weight: 600;
   line-height: 1.1;
@@ -3945,7 +3996,6 @@ dialog::backdrop {
   main {
     padding: 20px 16px 32px;
   }
-  .setup-bar,
   .cols,
   .sc2,
   .benches,
@@ -3953,10 +4003,6 @@ dialog::backdrop {
   .sync-kv-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
-  }
-  .swap-col {
-    order: -1;
-    padding-top: 0;
   }
   .vs {
     display: none;
@@ -4082,8 +4128,33 @@ dialog::backdrop {
   }
 
   .exec-card .big {
-    font-size: 24px;
+    font-size: 22px;
     gap: 8px;
+  }
+
+  .score-side {
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    gap: 4px;
+  }
+
+  .score-side.away {
+    flex-direction: column-reverse;
+  }
+
+  .exec-card .big small {
+    white-space: normal;
+    font-size: 12.5px;
+    line-height: 1.2;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  #score-val {
+    font-size: 22px;
+    padding: 4px 10px;
   }
 
   .quick-bar {
@@ -4106,25 +4177,74 @@ dialog::backdrop {
     min-height: 36px;
   }
 
+  .setup-bar {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 6px;
+    align-items: stretch;
+    margin-bottom: 0;
+  }
+
   .swap-col {
     order: 0;
+    justify-content: center;
   }
 
   .btn-swap {
-    min-height: 36px;
-    height: 36px;
+    width: 34px;
+    min-height: 34px;
+    height: 34px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 999px;
+  }
+
+  .btn-swap span {
+    display: none;
   }
 
   .picker {
-    padding: 12px;
+    padding: 8px 10px;
+    border-left-width: 3px;
+    min-width: 0;
   }
 
   .pk-head {
-    margin-bottom: 8px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+
+  .pk-name {
+    font-size: 13px;
+  }
+
+  .pk-head select {
+    width: 100%;
+    min-height: 32px;
+    font-size: 12px;
+    padding: 4px 24px 4px 8px;
+  }
+
+  .pk-search input.field {
+    min-height: 34px;
+    font-size: 12.5px;
+    padding: 4px 8px;
   }
 
   .pk-list {
     max-height: 280px;
+    min-width: 240px;
+  }
+
+  .picker.home .pk-list {
+    left: 0;
+    right: auto;
+  }
+
+  .picker.away .pk-list {
+    right: 0;
+    left: auto;
   }
 
   .pk-list li button {
@@ -4264,8 +4384,17 @@ dialog::backdrop {
   }
 
   .pitch-quick-tools {
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
     width: 100%;
+  }
+
+  .pitch-quick-tools > * {
+    width: 100%;
+    min-height: 38px;
+    justify-content: center;
+    text-align: center;
   }
 
   .pitch-team-tool {
