@@ -1114,6 +1114,10 @@ function switchPredictorMobileTab(tab) {
 function shortTeamLabel(t) {
   const raw = (T[t].name || t).replace(/ \(National Team\)/i, '').trim();
   if (!raw) return t;
+  if (/^manchester city$/i.test(raw)) return 'Man City';
+  if (/^manchester united$/i.test(raw)) return 'Man United';
+  if (/^wolverhampton wanderers$/i.test(raw)) return 'Wolves';
+  if (/^brighton & hove albion$/i.test(raw)) return 'Brighton';
   if (raw.length <= 13) return raw;
   const stripped = raw
     .replace(/^(FC|CF|AC|SC|AS|SS|CD|UD|RC|CA|AFC|SV|BV|RB)\s+/i, '')
@@ -1296,7 +1300,7 @@ function renderPitch() {
     const wm = single
       ? 'left:50%;top:50%'
       : (v ? `left:50%;top:${home ? 78 : 22}%` : `left:${home ? 26 : 74}%;top:50%`);
-    h += `<div class="wm" style="${wm}">${esc(short(T[t].name.replace(/ \(National Team\)/, '')) || '')}</div>`;
+    h += `<div class="wm" style="${wm}">${esc(shortTeamLabel(t)) || ''}</div>`;
     layout(T[t].formation).forEach((pt, i) => {
       let left, top;
       if (single) {

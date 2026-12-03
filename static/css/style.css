@@ -4157,18 +4157,36 @@ dialog::backdrop {
     padding: 4px 10px;
   }
 
+  .workspace-view {
+    min-width: 0;
+    max-width: 100%;
+  }
+
   .quick-bar {
+    display: flex;
     flex-direction: column;
     align-items: stretch;
     gap: 8px;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
   }
 
   .quick-bar .quick {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     flex-wrap: nowrap;
     overflow-x: auto;
     padding-bottom: 4px;
-    scroll-snap-type: x mandatory;
+    scroll-snap-type: x proximity;
     -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .quick-bar .quick::-webkit-scrollbar {
+    display: none;
   }
 
   .quick-bar .quick .chip {
@@ -4338,6 +4356,9 @@ dialog::backdrop {
   #ex-n-sea {
     display: flex;
     flex-wrap: nowrap;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     overflow-x: auto;
     gap: 6px;
     padding-bottom: 4px;
