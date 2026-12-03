@@ -153,11 +153,11 @@
     "tier_known": true
   },
   "DFB": {
-    "n": 929,
-    "goals": 4084.0,
+    "n": 930,
+    "goals": 4087.0,
     "home": 315.0,
-    "avg_goals": 4.0957,
-    "home_win": 0.3587,
+    "avg_goals": 4.0947,
+    "home_win": 0.3584,
     "tier": 0.9,
     "tier_known": true
   },
@@ -279,11 +279,11 @@
     "tier_known": true
   },
   "GB1": {
-    "n": 5440,
-    "goals": 15225.0,
-    "home": 2420.0,
-    "avg_goals": 2.7952,
-    "home_win": 0.445,
+    "n": 5441,
+    "goals": 15227.0,
+    "home": 2421.0,
+    "avg_goals": 2.7951,
+    "home_win": 0.4451,
     "tier": 1.0,
     "tier_known": true
   },
