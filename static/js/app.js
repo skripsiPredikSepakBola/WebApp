@@ -1815,49 +1815,126 @@ function updateExecutiveView(d) {
   $('exp').disabled = false;
 }
 
+function renderTacticalSummary(d, h, a) {
+  const box = $('tactical-summary-strip');
+  if (!box) return;
+  const metrics = d.tactical_metrics || [];
+  const xi = metrics.find(m => m.label.includes('Starting XI'));
+  const xiH = xi ? Number(xi.home).toFixed(1) : '--';
+  const xiA = xi ? Number(xi.away).toFixed(1) : '--';
+  const hCrest = crestUrlFor(d.home_name, d.home_crest || '');
+  const aCrest = crestUrlFor(d.away_name, d.away_crest || '');
+
+  const shortTag = l => {
+    if (l.includes('Attack line')) return 'Attack';
+    if (l.includes('Midfield')) return 'Midfield';
+    if (l.includes('Defence line')) return 'Defence';
+    if (l.includes('Goalkeeper')) return 'GK';
+    if (l.includes('Bench depth')) return 'Bench';
+    if (l.includes('Pairwise GD')) return 'v5 Synergy';
+    if (l.includes('Starter on-pitch')) return 'On-Pitch +/-';
+    if (l.includes('Lineup chemistry')) return 'Chemistry';
+    if (l.includes('Aerial')) return 'Aerial';
+    return null;
+  };
+  const homeEdges = [], awayEdges = [];
+  metrics.forEach(m => {
+    const tag = shortTag(m.label);
+    if (!tag) return;
+    const diff = Number(m.home) - Number(m.away);
+    if (diff >= 0.5) homeEdges.push({ tag, diff });
+    else if (diff <= -0.5) awayEdges.push({ tag, diff: -diff });
+  });
+  homeEdges.sort((x, y) => y.diff - x.diff);
+  awayEdges.sort((x, y) => y.diff - x.diff);
+
+  const card = (side, name, crest, xiVal, edges) => `
+    <div class="tac-sum-card ${side}">
+      <div class="tac-sum-top">
+        <span class="tac-sum-team">${crestHtml(crest, name, 'crest-sm')}<b>${name}</b></span>
+        <span class="tac-sum-xi">${xiVal} <small>XI</small></span>
+      </div>
+      <div class="tac-sum-edges">${edges.length
+        ? edges.slice(0, 3).map(e => `<span class="tac-edge-chip ${side}">${e.tag} +${e.diff.toFixed(1)}</span>`).join('')
+        : '<span class="tac-edge-chip neutral">Balanced across units</span>'}</div>
+    </div>`;
+
+  box.innerHTML = card('home', h, hCrest, xiH, homeEdges) + card('away', a, aCrest, xiA, awayEdges);
+}
+
 function renderTacticalRadar(metrics, homeName, awayName) {
   const wrap = $('analyst-radar');
   if (!wrap) return;
   const pickAxes = [
-    { key: 'Starting XI', match: l => l.includes('Starting XI') },
     { key: 'Attack', match: l => l.includes('Attack line') },
     { key: 'Midfield', match: l => l.includes('Midfield') },
     { key: 'Defence', match: l => l.includes('Defence line') },
     { key: 'GK', match: l => l.includes('Goalkeeper') },
     { key: 'Bench', match: l => l.includes('Bench depth') },
+    { key: 'Synergy', match: l => l.includes('Pairwise GD') || l.includes('Lineup chemistry') },
   ];
   const axes = pickAxes.map(ax => {
     const m = (metrics || []).find(x => ax.match(x.label));
     return { label: ax.key, home: m ? Number(m.home) : 75, away: m ? Number(m.away) : 75 };
   });
-  const cx = 150, cy = 140, R = 95, minV = 45, maxV = 98;
+  const vals = axes.flatMap(ax => [ax.home, ax.away]);
+  let minV = Math.max(30, Math.floor((Math.min(...vals) - 8) / 5) * 5);
+  let maxV = Math.min(100, Math.ceil((Math.max(...vals) + 4) / 5) * 5);
+  if (maxV - minV < 15) minV = Math.max(30, maxV - 15);
+
+  const cx = 150, cy = 140, R = 92;
   const norm = v => Math.max(0.08, Math.min(1, (v - minV) / (maxV - minV)));
   const ptAt = (idx, frac) => {
     const ang = -Math.PI / 2 + (idx / axes.length) * Math.PI * 2;
     return [cx + Math.cos(ang) * R * frac, cy + Math.sin(ang) * R * frac];
   };
-  const rings = [0.33, 0.66, 1].map(f => {
+  const rings = [0.33, 0.66, 1].map((f, ri) => {
     const pts = axes.map((_, i) => ptAt(i, f).map(n => n.toFixed(1)).join(',')).join(' ');
-    return `<polygon points="${pts}" fill="none" stroke="rgba(31,27,22,0.12)" stroke-width="1"/>`;
+    const ringVal = Math.round(minV + f * (maxV - minV));
+    const ty = (cy - R * f + 3).toFixed(1);
+    return `<polygon points="${pts}" fill="none" stroke="rgba(31,27,22,0.12)" stroke-width="1"/><text x="${cx + 3}" y="${ty}" font-size="8.5" fill="#8b8176">${ri === 2 || ri === 0 ? ringVal : ''}</text>`;
   }).join('');
   const spokes = axes.map((ax, i) => {
     const [x2, y2] = ptAt(i, 1);
-    const [lx, ly] = ptAt(i, 1.2);
-    return `<line x1="${cx}" y1="${cy}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="rgba(31,27,22,0.12)" stroke-width="1"/><text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="500" fill="#5e554a">${ax.label}</text>`;
+    const [lx, ly] = ptAt(i, 1.21);
+    return `<line x1="${cx}" y1="${cy}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="rgba(31,27,22,0.12)" stroke-width="1"/><text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="600" fill="#443d35" class="radar-ax-lbl" data-ax="${i}">${ax.label}</text>`;
   }).join('');
   const polyH = axes.map((ax, i) => ptAt(i, norm(ax.home)).map(n => n.toFixed(1)).join(',')).join(' ');
   const polyA = axes.map((ax, i) => ptAt(i, norm(ax.away)).map(n => n.toFixed(1)).join(',')).join(' ');
+  const dots = axes.map((ax, i) => {
+    const [hx, hy] = ptAt(i, norm(ax.home));
+    const [axX, axY] = ptAt(i, norm(ax.away));
+    const tip = `${ax.label}: ${homeName} ${ax.home.toFixed(1)} vs ${awayName} ${ax.away.toFixed(1)}`;
+    return `<circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="3.4" fill="#b8432e" stroke="#fff" stroke-width="1.2" data-ax="${i}"><title>${escRaw(tip)}</title></circle>` +
+      `<circle cx="${axX.toFixed(1)}" cy="${axY.toFixed(1)}" r="3.4" fill="#1d4e89" stroke="#fff" stroke-width="1.2" data-ax="${i}"><title>${escRaw(tip)}</title></circle>`;
+  }).join('');
+
+  const topGap = axes.reduce((best, ax) => Math.abs(ax.home - ax.away) > Math.abs(best.home - best.away) ? ax : best, axes[0]);
+  const fmtReadout = (ax, prefix) => `${prefix}<b>${ax.label}</b>: <span class="c-home">${homeName} ${ax.home.toFixed(1)}</span> vs <span class="c-away">${awayName} ${ax.away.toFixed(1)}</span>`;
 
   wrap.innerHTML = `
     <svg class="radar-svg" viewBox="0 0 300 280" role="img" aria-label="Tactical radar chart">
       ${rings}${spokes}
-      <polygon points="${polyH}" fill="rgba(184,67,46,0.18)" stroke="#b8432e" stroke-width="2"/>
-      <polygon points="${polyA}" fill="rgba(29,78,137,0.18)" stroke="#1d4e89" stroke-width="2"/>
+      <polygon points="${polyH}" fill="rgba(184,67,46,0.16)" stroke="#b8432e" stroke-width="2"/>
+      <polygon points="${polyA}" fill="rgba(29,78,137,0.16)" stroke="#1d4e89" stroke-width="2"/>
+      ${dots}
     </svg>
     <div class="radar-legend">
       <span><i style="background:#b8432e"></i>${homeName}</span>
       <span><i style="background:#1d4e89"></i>${awayName}</span>
-    </div>`;
+      <span class="radar-scale-tag">Scale ${minV}–${maxV}</span>
+    </div>
+    <div class="radar-readout" id="radar-readout">${fmtReadout(topGap, 'Biggest gap &middot; ')}</div>`;
+
+  const ro = $('radar-readout');
+  wrap.querySelectorAll('[data-ax]').forEach(el => {
+    const show = () => {
+      const ax = axes[Number(el.dataset.ax)];
+      if (ax && ro) ro.innerHTML = fmtReadout(ax, '');
+    };
+    el.addEventListener('mouseenter', show);
+    el.addEventListener('click', show);
+  });
 }
 
 function updateAnalystView(d) {
@@ -1898,12 +1975,27 @@ function updateAnalystView(d) {
   }).join('')}</div>`;
   $('analyst-scorers').innerHTML = `${scorers('home', h, '--home')}${scorers('away', a, '--away')}`;
 
+  renderTacticalSummary(d, h, a);
   renderTacticalRadar(d.tactical_metrics, h, a);
-  const metrics = d.tactical_metrics.map(m => {
-    const len = Math.min(100, Math.abs(m.home - m.away) / Math.max(m.home, m.away, 1) * 500).toFixed(0) + '%';
-    return `<div class="mr"><span>${esc(m.label)}</span><b>${Number(m.home).toFixed(1)}</b><div class="bar" style="--l:${m.home > m.away ? len : '0%'};--r:${m.away > m.home ? len : '0%'}"></div><b>${Number(m.away).toFixed(1)}</b></div>`;
-  }).join('');
-  $('analyst-metrics-bars').innerHTML = metrics;
+
+  const unitMatch = l => l.includes('Starting XI') || l.includes('Goalkeeper') || l.includes('Attack line') || l.includes('Midfield') || l.includes('Defence line') || l.includes('Bench depth');
+  const unitSuffix = l => l.includes('(cm)') ? ' cm' : (l.includes('Age-prime') || l.includes('Lineup chemistry') ? '%' : '');
+  const renderMetricRow = m => {
+    const hv = Number(m.home), av = Number(m.away), diff = hv - av;
+    const len = Math.min(100, Math.abs(diff) / Math.max(hv, av, 1) * 500).toFixed(0) + '%';
+    const suf = unitSuffix(m.label);
+    const hCls = diff > 0.05 ? 'c-home win' : '';
+    const aCls = diff < -0.05 ? 'c-away win' : '';
+    const deltaChip = Math.abs(diff) >= 0.2
+      ? `<span class="mr-delta ${diff > 0 ? 'home' : 'away'}">${diff > 0 ? '+' : ''}${diff.toFixed(1)}</span>`
+      : '<span class="mr-delta even">=</span>';
+    return `<div class="mr mr-v2"><span class="mr-lbl">${esc(m.label)}</span><b class="${hCls}">${hv.toFixed(1)}${suf}</b><div class="bar" style="--l:${hv > av ? len : '0%'};--r:${av > hv ? len : '0%'}"></div><b class="${aCls}">${av.toFixed(1)}${suf}</b>${deltaChip}</div>`;
+  };
+  const units = (d.tactical_metrics || []).filter(m => unitMatch(m.label));
+  const others = (d.tactical_metrics || []).filter(m => !unitMatch(m.label));
+  $('analyst-metrics-bars').innerHTML =
+    (units.length ? `<div class="tac-group-title">Unit ratings (effective)</div>${units.map(renderMetricRow).join('')}` : '') +
+    (others.length ? `<div class="tac-group-title">Synergy &amp; physical profile</div>${others.map(renderMetricRow).join('')}` : '');
 
   const xaiBox = $('analyst-xai-drivers');
   if (xaiBox) {
@@ -1913,15 +2005,17 @@ function updateAnalystView(d) {
       xaiBox.innerHTML = `
         <div class="xai-head">
           <h3>v5 LightGBM TreeSHAP match drivers</h3>
-          <span class="sub">Exact symmetrical log-odds contribution (terracotta = ${h}, cobalt = ${a})</span>
+          <span class="xai-dir-legend"><b class="c-home">&larr; ${h}</b> <span class="sub">log-odds pull</span> <b class="c-away">${a} &rarr;</b></span>
         </div>
         <div class="xai-list">${drivers.map(x => {
           const pct = Math.min(100, Math.abs(x.impact) / maxImp * 100).toFixed(0);
           const isHome = x.favours === 'home';
-          return `<div class="xai-row">
+          return `<div class="xai-row xai-tug">
             <span class="xai-lbl">${escRaw(x.label)}</span>
-            <div class="xai-bar-wrap">
-              <div class="xai-bar ${isHome ? 'home' : 'away'}" style="width:${pct}%"></div>
+            <div class="xai-tug-track">
+              <div class="xai-tug-half left">${isHome ? `<span class="xai-tug-fill home" style="width:${pct}%"></span>` : ''}</div>
+              <i class="xai-tug-zero"></i>
+              <div class="xai-tug-half right">${!isHome ? `<span class="xai-tug-fill away" style="width:${pct}%"></span>` : ''}</div>
             </div>
             <b class="xai-val ${isHome ? 'c-home' : 'c-away'}">${isHome ? h : a} (${x.impact >= 0 ? '+' : ''}${Number(x.impact).toFixed(2)})</b>
           </div>`;
