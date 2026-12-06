@@ -4782,3 +4782,192 @@ dialog::backdrop {
   border-top-color: #ef4444;
   border-top-style: dashed;
 }
+
+/* Approach A: Unified Matchup Card, Featured Fixtures Fade, & Grouped Command Bar */
+.quick-bar .quick {
+  -webkit-mask-image: linear-gradient(to right, #000 92%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 92%, transparent 100%);
+  padding-right: 24px;
+}
+
+.setup-bar {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-sm);
+  gap: 0;
+  overflow: visible;
+}
+.setup-bar .picker {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 12px 14px;
+}
+.setup-bar .picker.home {
+  border-left: 4px solid var(--home);
+  border-top-left-radius: var(--r-card);
+  border-bottom-left-radius: var(--r-card);
+}
+.setup-bar .picker.away {
+  border-left: none;
+  border-right: 4px solid var(--away);
+  border-top-right-radius: var(--r-card);
+  border-bottom-right-radius: var(--r-card);
+}
+.setup-bar .pk-head { margin-bottom: 8px; }
+.setup-bar .swap-col {
+  background-color: var(--surface-soft);
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  padding: 0 8px;
+  justify-content: center;
+}
+.setup-bar .swap-col .vs { display: none; }
+.setup-bar .btn-swap {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 999px;
+  justify-content: center;
+}
+.setup-bar .btn-swap span { display: none; }
+
+.pitch-command-wrap {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 12px;
+}
+.pitch-command-wrap .pitch-toolbar {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  margin-bottom: 0;
+  padding: 7px 10px;
+  justify-content: flex-start;
+  gap: 8px;
+}
+.pitch-command-wrap .pitch-view-tabs {
+  background-color: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+}
+.pitch-command-wrap .pitch-view-tabs .filter-pill {
+  border: none;
+  background: transparent;
+  padding: 4px 10px;
+  min-height: 28px;
+  font-size: 12px;
+}
+.pitch-command-wrap .pitch-view-tabs .filter-pill.active {
+  background-color: var(--ink);
+  color: #fff;
+}
+.pitch-command-wrap .pitch-view-tabs [data-pitch-view="home"].active {
+  background-color: var(--home);
+  color: #fff;
+}
+.pitch-command-wrap .pitch-view-tabs [data-pitch-view="away"].active {
+  background-color: var(--away);
+  color: #fff;
+}
+.tb-div {
+  width: 1px;
+  height: 20px;
+  background-color: var(--border);
+  flex: 0 0 auto;
+}
+.tb-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.tb-toggles { margin-left: auto; }
+.btn-best-sub {
+  color: #9a3412 !important;
+  border-color: rgba(180, 83, 9, 0.35) !important;
+  background: rgba(180, 83, 9, 0.06) !important;
+  font-weight: 600 !important;
+}
+.btn-best-sub:hover {
+  background: rgba(180, 83, 9, 0.14) !important;
+}
+.whatif-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+}
+.whatif-toggle-btn .whatif-summary {
+  font-family: var(--mono);
+  font-size: 11px;
+  opacity: 0.78;
+}
+.pitch-command-wrap .whatif-bar {
+  border-radius: 0 0 var(--r-card) var(--r-card);
+  border: none;
+  border-top: 1px solid var(--border);
+  margin-top: 0;
+}
+
+@media (max-width: 760px) {
+  .setup-bar {
+    grid-template-columns: minmax(0, 1fr) 36px minmax(0, 1fr);
+    gap: 0;
+  }
+  .setup-bar .picker {
+    padding: 8px 9px;
+  }
+  .setup-bar .picker.home { border-left-width: 3px; }
+  .setup-bar .picker.away { border-right-width: 3px; }
+  .setup-bar .swap-col { padding: 0; }
+  .setup-bar .btn-swap { width: 28px; height: 28px; min-height: 28px; }
+
+  .pitch-command-wrap .pitch-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 8px;
+    gap: 6px;
+  }
+  .tb-div { display: none; }
+  .pitch-command-wrap .pitch-view-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+  .pitch-command-wrap .pitch-view-tabs .filter-pill {
+    min-height: 36px;
+    padding: 4px 6px;
+    text-align: center;
+  }
+  .tb-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 6px;
+  }
+  .tb-toggles {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    margin-left: 0;
+    gap: 6px;
+  }
+  .tb-group > * {
+    width: 100%;
+    min-height: 36px;
+    justify-content: center;
+    text-align: center;
+    padding-left: 6px;
+    padding-right: 6px;
+    font-size: 11.5px;
+  }
+  .whatif-toggle-btn .whatif-summary { display: none; }
+}

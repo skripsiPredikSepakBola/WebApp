@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="static/css/tokens.css?v=20261207a">
-<link rel="stylesheet" href="static/css/style.css?v=20261207a">
+<link rel="stylesheet" href="static/css/tokens.css?v=20261207b">
+<link rel="stylesheet" href="static/css/style.css?v=20261207b">
 </head>
 <body>
 <header class="top" role="banner">
@@ -96,33 +96,36 @@
       <!-- LEFT COLUMN: TACTICAL LINEUP WORKBENCH -->
       <div class="workbench-main" id="analyst-deck">
 
-        <div class="whatif-wrap">
-          <button type="button" class="whatif-toggle-btn" id="whatif-toggle" aria-expanded="false" aria-controls="whatif-bar">
-            <span>Match context &amp; historical date</span>
-            <span class="whatif-summary" id="whatif-summary">Form 2.0 vs 2.0 &middot; Tier 0.95 &middot; 2026-11</span>
-          </button>
+        <div class="pitch-command-wrap">
+          <div class="pitch-toolbar" id="pitch-toolbar">
+            <div class="pill-bar inline pitch-view-tabs" id="pitch-view-tabs" role="tablist" aria-label="Pitch view mode">
+              <button type="button" class="filter-pill" data-pitch-view="both" id="pv-both">Both 22</button>
+              <button type="button" class="filter-pill" data-pitch-view="home" id="pv-home">Home XI</button>
+              <button type="button" class="filter-pill" data-pitch-view="away" id="pv-away">Away XI</button>
+            </div>
+            <span class="tb-div" aria-hidden="true"></span>
+            <div class="tb-group tb-actions">
+              <button type="button" class="btn ghost btn-xs" id="home-autofit">Auto-fit H</button>
+              <button type="button" class="btn ghost btn-xs" id="away-autofit">Auto-fit A</button>
+              <button type="button" class="btn ghost btn-xs" id="reset-xi-btn" title="Restore default preset lineup">Reset</button>
+              <button type="button" class="btn ghost btn-xs btn-best-sub" id="suggest-sub-btn" title="Find the bench substitution that boosts win probability most">Best sub</button>
+            </div>
+            <span class="tb-div" aria-hidden="true"></span>
+            <div class="tb-group tb-toggles">
+              <button type="button" class="filter-pill sm active" id="pitch-chem-btn" aria-pressed="true" title="Show v5 starter pair synergy &amp; assist links">Chemistry</button>
+              <button type="button" class="filter-pill sm" id="pitch-swap-mode-btn" aria-pressed="false">Quick swap</button>
+              <button type="button" class="filter-pill sm whatif-toggle-btn" id="whatif-toggle" aria-expanded="false" aria-controls="whatif-bar" title="Match context &amp; historical date">
+                <span>Context</span>
+                <span class="whatif-summary" id="whatif-summary">2026-11</span>
+              </button>
+            </div>
+          </div>
           <div class="whatif-bar" id="whatif-bar">
             <label>Home form (pts/g) <b id="wi-hf-val">2.0</b><input type="range" id="wi-hf" min="0" max="3" step="0.2" value="2.0"></label>
             <label>Away form (pts/g) <b id="wi-af-val">2.0</b><input type="range" id="wi-af" min="0" max="3" step="0.2" value="2.0"></label>
             <label>Competition tier <b id="wi-tier-val">0.95</b><input type="range" id="wi-tier" min="0.70" max="1.00" step="0.05" value="0.95"></label>
             <label>Report month <input type="month" id="wi-date" min="2020-01" max="2026-11" value="2026-11"></label>
             <label class="switch"><input type="checkbox" id="wi-hist-xi" checked><i></i><span>Auto-load historical XI</span></label>
-          </div>
-        </div>
-
-        <div class="pitch-toolbar" id="pitch-toolbar">
-          <div class="pill-bar inline pitch-view-tabs" id="pitch-view-tabs" role="tablist" aria-label="Pitch view mode">
-            <button type="button" class="filter-pill" data-pitch-view="both" id="pv-both">Both 22</button>
-            <button type="button" class="filter-pill" data-pitch-view="home" id="pv-home">Home XI</button>
-            <button type="button" class="filter-pill" data-pitch-view="away" id="pv-away">Away XI</button>
-          </div>
-          <div class="pitch-quick-tools">
-            <button type="button" class="btn ghost btn-xs" id="home-autofit">Auto-fit home</button>
-            <button type="button" class="btn ghost btn-xs" id="away-autofit">Auto-fit away</button>
-            <button type="button" class="btn ghost btn-xs" id="reset-xi-btn" title="Restore default preset lineup">Reset XI</button>
-            <button type="button" class="btn ghost btn-xs" id="suggest-sub-btn" title="Find the bench substitution that boosts win probability most">Best sub</button>
-            <button type="button" class="filter-pill sm active" id="pitch-chem-btn" aria-pressed="true" title="Show v5 starter pair synergy &amp; assist links">Chemistry</button>
-            <button type="button" class="filter-pill sm" id="pitch-swap-mode-btn" aria-pressed="false">Quick swap</button>
           </div>
         </div>
 
@@ -604,6 +607,6 @@
 
 <div class="tok-ctx-menu" id="tok-ctx-menu" role="menu" hidden></div>
 
-<script src="static/js/app.js?v=20261207a"></script>
+<script src="static/js/app.js?v=20261207b"></script>
 </body>
 </html>

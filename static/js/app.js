@@ -2604,7 +2604,8 @@ function formatWhatIfSummary() {
   const af = (+($('wi-af')?.value ?? T.away.form ?? 2.0)).toFixed(1);
   const tr = (+($('wi-tier')?.value ?? 0.95)).toFixed(2);
   const dt = $('wi-date')?.value || '2026-11';
-  return `Form ${hf} vs ${af} · Tier ${tr} · ${dt}`;
+  if (hf === '2.0' && af === '2.0' && tr === '0.95') return dt;
+  return `${hf}·${af} · ${dt}`;
 }
 
 function wireWhatIf() {
@@ -2618,6 +2619,7 @@ function wireWhatIf() {
     toggleBtn.onclick = () => {
       const open = bar.classList.toggle('is-open');
       toggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      toggleBtn.classList.toggle('active', open);
     };
   }
   if (hf && af && tr) {
