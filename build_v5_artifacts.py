@@ -296,7 +296,13 @@ def train_v5_bundle():
     rho = fit_rho(reg_tune.predict(tf[feats]), reg_tune.predict(tm[feats]), tf["goals_a"], tf["goals_b"])
 
     # Refit final production classifier + regressor on all 74,483 matches (148,966 rows)
-    clf = lgb.LGBMClassifier(**V5_LGB_PARAMS).fit(df[feats], df["y3"])
+    from lgb_pure import PureLGBMClassifier
+    lgb_clf = lgb.LGBMClassifier(**V5_LGB_PARAMS).fit(df[feats], df["y3"])
+    clf = PureLGBMClassifier.from_lgbm(lgb_clf)
+    sample = df[feats].iloc[:100]
+    max_diff = float(np.max(np.abs(clf.predict_proba(sample) - lgb_clf.predict_proba(sample))))
+    assert max_diff < 1e-11, f"PureLGBMClassifier parity failed: {max_diff}"
+    print(f"[v5_build] PureLGBMClassifier parity verified (max_diff={max_diff:.2e})", flush=True)
     reg = HistGradientBoostingRegressor(**REG_PARAMS).fit(df[feats], df["goals_a"])
 
     bundle = {

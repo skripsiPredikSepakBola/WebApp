@@ -3,7 +3,7 @@
 **Research Title:** *Pre-Kickoff Tactical Football Match Outcome Classification, Expected Goals ($\text{xG}$) Regression, and Bivariate Poisson Scoreline Modeling Using Symmetrical Gradient-Boosted Decision Trees and Granular Positional Effective Ratings*
 
 > [!NOTE]
-> **Production `v5` Update:** Sections 1–8 below document the foundational 16-feature mathematical formulation (`v1/v2`). **Section 9** documents the promoted production **`v5_player_combo`** architecture (`LightGBM`, 55 features, Dixon-Coles `rho = -0.03`, live `v5_combo_state.zlib`) currently serving [`app.py`](file:///D:/Kaggle/Datasets/Football%20Data/web_app_new_v2/app.py) and recorded in [`models/model_meta.json`](file:///D:/Kaggle/Datasets/Football%20Data/web_app_new_v2/models/model_meta.json).
+> **Production `v5` Update:** Sections 1–8 below document the foundational 16-feature mathematical formulation (`v1/v2`). **Section 9** documents the promoted production **`v5_player_combo`** architecture (`LightGBM`, 55 features, Dixon-Coles `rho = -0.03`, live `v5_combo_state.zlib`) currently serving [`app.py`](app.py) and recorded in [`models/model_meta.json`](models/model_meta.json).
 
 ---
 
@@ -197,7 +197,7 @@ $$R_{\text{eff}}(p, s) = \max\Big(35.0,\; R_{\text{base}}(p) - \Omega(r_p, s)\Bi
 
 ## 5. Model Evaluation Results
 
-All numbers reported below are exact outputs from [`academic_report_data.json`](file:///D:/Kaggle/Datasets/Football%20Data/web_app_new_v2/academic_report_data.json) evaluated on the **Validation Set ($11,826$ samples, Season $2022$)** and the **Unseen Future Hold-out Test Set ($59,894$ samples, Seasons $2023\text{–}2026$)**.
+All numbers reported below are exact outputs from [`academic_report_data.json`](academic_report_data.json) evaluated on the **Validation Set ($11,826$ samples, Season $2022$)** and the **Unseen Future Hold-out Test Set ($59,894$ samples, Seasons $2023\text{–}2026$)**.
 
 ### 5.1 Multi-Model Benchmark Comparison (3-Class Win / Draw / Loss)
 

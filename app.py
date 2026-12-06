@@ -217,9 +217,14 @@ def _ensure_models():
         import joblib
         _np_mod = np_lib
         _pd_mod = pd_lib
-        globals()['model_advanced_3class'] = joblib.load(os.path.join(DATA_DIR, 'model_advanced_3class.joblib'))
-        globals()['model_advanced_xg'] = joblib.load(os.path.join(DATA_DIR, 'model_advanced_xg.joblib'))
-        globals()['advanced_features'] = joblib.load(os.path.join(DATA_DIR, 'advanced_feature_cols.joblib'))
+        for attr, fname in (
+            ('model_advanced_3class', 'model_advanced_3class.joblib'),
+            ('model_advanced_xg', 'model_advanced_xg.joblib'),
+            ('advanced_features', 'advanced_feature_cols.joblib'),
+        ):
+            fpath = os.path.join(DATA_DIR, fname)
+            if not USE_BUNDLE or os.path.exists(fpath):
+                globals()[attr] = joblib.load(fpath)
 
         if USE_BUNDLE:
             ts_path = os.path.join(DATA_DIR, 'models', 'team_state.json')
@@ -1694,14 +1699,20 @@ _V5_SHAP_GROUPS = [
 def _compute_v5_shap_drivers(bundle, X_ab, X_ba):
     """Exact symmetrical TreeSHAP net Home-vs-Away log-odds impact per semantic feature group."""
     clf = bundle.get('clf')
-    booster = getattr(clf, 'booster_', None)
-    if booster is None:
+    if clf is None:
         return []
     np = _np_mod
     feats = bundle['feats']
     nf = len(feats)
-    c_ab = np.asarray(booster.predict(X_ab, pred_contrib=True)).reshape(3, nf + 1)
-    c_ba = np.asarray(booster.predict(X_ba, pred_contrib=True)).reshape(3, nf + 1)
+    if hasattr(clf, 'predict_contrib'):
+        c_ab = np.asarray(clf.predict_contrib(X_ab)).reshape(3, nf + 1)
+        c_ba = np.asarray(clf.predict_contrib(X_ba)).reshape(3, nf + 1)
+    elif getattr(clf, 'booster_', None) is not None:
+        booster = clf.booster_
+        c_ab = np.asarray(booster.predict(X_ab, pred_contrib=True)).reshape(3, nf + 1)
+        c_ba = np.asarray(booster.predict(X_ba, pred_contrib=True)).reshape(3, nf + 1)
+    else:
+        return []
     idx_map = {f: i for i, f in enumerate(feats)}
     drivers = []
     for label, fset in _V5_SHAP_GROUPS:

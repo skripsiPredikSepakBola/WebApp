@@ -1,8 +1,8 @@
 # PitchPulse AI — Pre-Kickoff Tactical Football Match Engine, Standings & Global Scouting Database
 
-**PitchPulse AI** is a full-stack pre-kickoff tactical football match simulation engine, multi-league standings explorer, and global player scouting platform built with Python, Flask, scikit-learn (`HistGradientBoostingClassifier` & `HistGradientBoostingRegressor`), and Supabase.
+**PitchPulse AI** is a full-stack pre-kickoff tactical football match simulation engine, multi-league standings explorer, and global player scouting platform built with Python, Flask, **LightGBM (`v5_player_combo`, 55 features)**, scikit-learn (Poisson `HistGradientBoostingRegressor`), and Supabase.
 
-Designed for both production sports analytics and rigorous academic thesis (*skripsi*) evaluation, PitchPulse AI predicts 90-minute match outcomes (**Win / Draw / Loss**), dual-team **Expected Goals ($\text{xG}$)**, **6×6 Bivariate Poisson scoreline distributions**, and **individual anytime goalscorer probabilities** strictly from pre-kickoff tactical lineups, player ratings, positional fit, rolling form, and historical monthly snapshots.
+Designed for both production sports analytics and rigorous academic thesis (*skripsi*) evaluation, PitchPulse AI predicts 90-minute match outcomes (**Win / Draw / Loss** at `54.25%` Hold-Out accuracy / `0.9522` Log-Loss), dual-team **Expected Goals ($\text{xG}$)**, **region-rescaled $11\times 11$ Dixon-Coles scoreline distributions (`rho = -0.03`)**, **individual anytime goalscorer probabilities**, **symmetrical TreeSHAP match drivers**, **pitch chemistry synergy links**, and **1-click bench substitution optimization** strictly from pre-kickoff tactical lineups, player ratings, positional fit, rolling form, and historical monthly snapshots.
 
 ---
 
@@ -16,7 +16,7 @@ Designed for both production sports analytics and rigorous academic thesis (*skr
   - **Attack (`ATT`)**: `LW` (Left Winger), `RW` (Right Winger), `CF` (Second Striker / Centre-Forward), `ST` (Striker)
 - **8 Supported Tactical Formations & Auto-Rearrangement**: `4-3-3`, `4-2-3-1`, `4-4-2`, `3-5-2`, `3-4-3`, `5-3-2`, `5-4-1`, `4-1-4-1`. Changing formation automatically runs `rearrangeLineupForFormation` (`fitScore`), pooling all starters and substitutes to compute the highest-rated, line-aligned Starting XI and bench.
 - **Bronze / Silver / Gold Player Rating Tiers**: Pitch cards and player avatars render **Bronze (`< 72`)**, **Silver (`72–82.9`)**, and **Gold (`>= 83`)** metallic frames with face-centered portrait framing (`object-position: 50% 16%`).
-- **Gameplay-Stats Player Ratings (`[52.0, 97.0]`)**: Computed in [`offline/build_gameplay_ratings.py`](offline/build_gameplay_ratings.py) from real Transfermarkt match appearances (`appearances.csv` + `games.csv`) using position-specific weighted metrics (goals/90, assists/90, goals conceded/90, clean-sheet rate, competition-weighted minutes, win contribution, cards/90 penalty, Bayesian shrinkage, and `0.52 ** (2025 - season)` recency decay for active players).
+- **Gameplay-Stats Player Ratings (`[52.0, 97.0]`)**: Computed in `build_gameplay_ratings.py` from real Transfermarkt match appearances (`appearances.csv` + `games.csv`) using position-specific weighted metrics (goals/90, assists/90, goals conceded/90, clean-sheet rate, competition-weighted minutes, win contribution, cards/90 penalty, Bayesian shrinkage, and `0.52 ** (2025 - season)` recency decay for active players).
 - **Granular Effective Rating & OOP Penalty Matrix**: Deploying a player outside their natural role applies a calibrated rating deduction before team aggregation ($R_{\text{eff}} = \max(35.0, R_{\text{base}} - \text{Penalty})$), ranging from `-1` (`ST <-> CF`) and `-2` (`LW <-> RW`, `CAM <-> CM`, `CM <-> CDM`) to `-18` (`DEF <-> ATT`) and `-40` / `-45` (`GK <-> Outfield`).
 
 ### 2. Active Squads vs. Legends & Former Icons Split
@@ -69,7 +69,7 @@ Designed for both production sports analytics and rigorous academic thesis (*skr
      - `ANTISYMMETRIC` (7): `diff_overall_mean`, `diff_sub_mean`, `diff_market_val_log`, `diff_form_gd_5`, `diff_cohesion`, `diff_elo`, `home_flag` (`+1` Home, `0` Neutral, `-1` when mirrored Away)
      - `SYMMETRIC` (4): `sum_elo`, `league_avg_goals`, `league_home_win_rate`, `league_tier_factor`
      - `SWAP_PAIRS` (14): `own_att`/`opp_att`, `own_def`/`opp_def`, `own_gk`/`opp_gk`, `own_elo`/`opp_elo` (continuous no-pull `EloTracker`: `k=20`, `home_adv=65`, `base=1500`), `own_gf10`/`opp_gf10`, `own_ga10`/`opp_ga10` (shrunk 10-match rolling goals), `own_rest`/`opp_rest` (clamped `[1, 14]` days from `last_date` vs UTC date or explicit `match_date`).
-   - Evaluated prospectively against production legacy via `prospective_replay.py` per [`replay_plan.md`](replay_plan.md) (`>= 2026-12-16` and `>= 500` lineup matches gate).
+   - Evaluated prospectively against production legacy via `prospective_replay.py` (`>= 2026-12-16` and `>= 500` lineup matches gate).
 4. **Chronological Walk-Forward Training & Retraining (`retrain.py`, `retrain_gate.py`, `scoreline.py`)**:
    - **Legacy Benchmark (`<= 2021` Train `86,400` / `2022` Val `11,826` / `2023–2026` Test `59,894`)**: `HistGradientBoostingClassifier` achieves Test Acc `52.74%`, Tuned Macro-F1 `0.4666` (`tau_draw = 0.27`), LogLoss `0.9845`, Binary ROC-AUC `0.7133`, xG MAE `0.9704`.
    - **Frozen v3 Walk-Forward (`2023–2026`, `n = 29,947` pooled test matches across 4 expanding folds, `StrongReg` `max_depth=4`, `l2=6.0`, `min_samples_leaf=250`)**: Removing interleaved `season_regress` from training Elo improved LogLoss from `0.95418` (`v2`) to **`0.95212`** (`v3`, paired bootstrap `mean_gain = +0.00205`, `p5 = +0.00129`, `P(v3 > v2) = 1.000`) and RPS from `0.19873` to **`0.19801`**, with calibration `home_gap = +0.0053` and `draw_gap = -0.0077`.
@@ -170,7 +170,7 @@ PORT=5000
 
 ## Supabase Database Setup (`schema.sql`)
 
-Execute [`schema.sql`](file:///D:/Kaggle/Datasets/Football%20Data/web_app_new_v2/schema.sql) in the Supabase SQL Editor (or inspect migration status via `apply_supabase_schema.py`) to provision the 5 backing tables:
+Execute [`schema.sql`](schema.sql) in the Supabase SQL Editor (or inspect migration status via `apply_supabase_schema.py`) to provision the 5 backing tables:
 
 | Table | Primary Key | Purpose & Key Columns |
 | :--- | :--- | :--- |
@@ -241,7 +241,7 @@ Fast server-side player autocomplete filter.
 Generates and streams a formatted two-sheet Excel workbook (`match_report.xlsx` via `openpyxl`) containing an executive **Summary** sheet (with conditional formatting data bars) and a **Raw Data** sheet (lineups, effective ratings, OOP penalties, goalscorer probabilities, and full $6 \times 6$ scoreline grid).
 
 #### `GET /api/thesis-metrics`
-Returns the complete JSON evaluation report from [`academic_report_data.json`](file:///D:/Kaggle/Datasets/Football%20Data/web_app_new_v2/academic_report_data.json) (chronological split counts, 3-class & binary metrics, ROC curve points, model comparison table, ASEAN subset metrics, and permutation feature importance).
+Returns the complete JSON evaluation report from [`academic_report_data.json`](academic_report_data.json) (chronological split counts, 3-class & binary metrics, ROC curve points, model comparison table, ASEAN subset metrics, and permutation feature importance).
 
 #### `GET /api/health`
 Health check endpoint returning `{"status": "ok", "players": 71161}`.
