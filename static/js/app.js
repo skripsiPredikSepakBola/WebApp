@@ -622,7 +622,9 @@ function wireSyncModal() {
   if (!pill || !dlg) return;
   pill.onclick = () => {
     loadSyncStatus();
+    if (!thesisData) loadThesisAndRecent();
     renderSyncModalBody();
+    renderThesisTab();
     dlg.showModal();
   };
   if ($('sync-dlg-run')) {
@@ -639,17 +641,6 @@ function wireSyncModal() {
         btn.textContent = 'Sync finished matches';
       }
       btn.disabled = false;
-    };
-  }
-  if ($('sync-dlg-jump')) {
-    $('sync-dlg-jump').onclick = () => {
-      dlg.close();
-      switchView('predictor');
-      if (matchMedia('(max-width: 1119px)').matches) switchPredictorMobileTab('analysis');
-      const results = $('analyst-results');
-      if (results && results.hidden && last) results.hidden = false;
-      const target = ($('thesis-sync-card') && !results?.hidden) ? $('thesis-sync-card') : ($('analyst-deck') || $('view-predictor'));
-      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
   }
 }

@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="static/css/tokens.css?v=20261207e">
-<link rel="stylesheet" href="static/css/style.css?v=20261207e">
+<link rel="stylesheet" href="static/css/tokens.css?v=20261207f">
+<link rel="stylesheet" href="static/css/style.css?v=20261207f">
 </head>
 <body>
 <header class="top" role="banner">
@@ -266,25 +266,6 @@
           <div id="analyst-metrics-bars"></div>
         </div>
         <div id="analyst-xai-drivers" class="xai-drivers-box" hidden></div>
-      </section>
-
-      <div class="analytics-section-head">
-        <span class="deck-tag analyst-tag">Model validation &amp; live sync</span>
-      </div>
-      <section class="wide metric-card" id="thesis-sync-card">
-        <div class="card-head-row">
-          <div>
-            <h2>Thesis benchmark &amp; post-match sync</h2>
-            <p class="sub" id="thesis-summary">Loading validation metrics (unseen hold-out)</p>
-          </div>
-          <button class="btn ghost btn-sm" id="sync-btn" type="button">Sync finished matches</button>
-        </div>
-        <div class="tab-row" id="thesis-tabs">
-          <button class="tab-btn active" data-tab="finished" type="button">Finished matches</button>
-          <button class="tab-btn" data-tab="preds" type="button">Prediction log</button>
-          <button class="tab-btn" data-tab="features" type="button">Feature importance</button>
-        </div>
-        <div id="recent-matches-box" class="recent-box"></div>
       </section>
     </div>
   </div>
@@ -592,17 +573,26 @@
     <h3>Live sync &amp; model validation</h3>
     <button class="x" aria-label="Close">Close</button>
   </form>
-  <div id="sync-dlg-body" class="sync-dlg-body">
-    <p class="empty-msg">Checking sync health and hold-out metrics</p>
+  <div class="sync-dlg-scroll">
+    <div id="sync-dlg-body" class="sync-dlg-body">
+      <p class="empty-msg">Checking sync health and hold-out metrics</p>
+    </div>
+    <div class="sync-dlg-tabs-wrap">
+      <div class="tab-row" id="thesis-tabs">
+        <button class="tab-btn active" data-tab="finished" type="button">Finished matches</button>
+        <button class="tab-btn" data-tab="preds" type="button">Prediction log</button>
+        <button class="tab-btn" data-tab="features" type="button">Feature importance</button>
+      </div>
+      <div id="recent-matches-box" class="recent-box"></div>
+    </div>
   </div>
   <div class="dlg-actions">
     <button class="btn btn-sm" id="sync-dlg-run" type="button">Sync finished matches</button>
-    <button class="btn ghost btn-sm" id="sync-dlg-jump" type="button">Jump to benchmark</button>
   </div>
 </dialog>
 
 <div class="tok-ctx-menu" id="tok-ctx-menu" role="menu" hidden></div>
 
-<script src="static/js/app.js?v=20261207e"></script>
+<script src="static/js/app.js?v=20261207f"></script>
 </body>
 </html>
