@@ -87,7 +87,8 @@ def test_f11_independent_parity(n=100, seed=42):
 
 def test_rescaled_grid_and_gate():
     web_app._ensure_models()
-    assert web_app.USE_BUNDLE is False
+    assert web_app.USE_BUNDLE is True
+    assert web_app.MODEL_BUNDLE.get('version') == 'v5_player_combo'
     hist = pd.read_parquet(os.path.join(web_app.DATA_DIR, 'data', 'history_features.parquet'))
 
     p_all, y_all = [], []

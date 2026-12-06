@@ -2,6 +2,9 @@
 
 **Research Title:** *Pre-Kickoff Tactical Football Match Outcome Classification, Expected Goals ($\text{xG}$) Regression, and Bivariate Poisson Scoreline Modeling Using Symmetrical Gradient-Boosted Decision Trees and Granular Positional Effective Ratings*
 
+> [!NOTE]
+> **Production `v5` Update:** Sections 1–8 below document the foundational 16-feature mathematical formulation (`v1/v2`). **Section 9** documents the promoted production **`v5_player_combo`** architecture (`LightGBM`, 55 features, Dixon-Coles `rho = -0.03`, live `v5_combo_state.zlib`) currently serving [`app.py`](file:///D:/Kaggle/Datasets/Football%20Data/web_app_new_v2/app.py) and recorded in [`models/model_meta.json`](file:///D:/Kaggle/Datasets/Football%20Data/web_app_new_v2/models/model_meta.json).
+
 ---
 
 ## 1. Research Objective & Problem Formulation
@@ -464,3 +467,23 @@ To enable permanent, zero-cost, serverless public reproducibility on **GitHub Pa
    Automated verification in `test_dual_deck_e2e.py` asserts that traversing the exported JSON trees matches `scikit-learn` `HistGradientBoostingClassifier.predict_proba` and `HistGradientBoostingRegressor.predict` within $< 10^{-6}$ maximum absolute tolerance across random and fixture feature vectors, preserving identical symmetry, probability calibration, Bivariate Poisson score distributions, and $\tau_{\text{draw}} = 0.27$ verdicts.
 3. **Continuous Static Synchronization**:
    GitHub Actions workflows rebuild and republish the static `_site/` artifact automatically after every code push (`deploy-pages.yml`), after each 6-hour Transfermarkt/Supabase match sync (`sync-matches.yml`), and after each daily validation-gated retraining cycle (`retrain.yml`).
+
+---
+
+## 9. Production `v5` Promotion (`LightGBM` 55-Feature Player-Combination Pipeline)
+
+Following the 16-feature baseline (`v1/v2`) and the frozen 25-feature `G6+tier` `HistGradientBoosting` baseline (`v3`), two full-scale chronological experiments (`v4` and `v5`) were conducted over `74,483` full-lineup matches (`148,966` mirrored rows, strictly date-separated: Walk-Forward CV `2022–2026` = `36,131` matches; Locked Hold-Out `Test >= 2023-07-01` = `30,149` matches):
+
+| Version | Model & Feature Set | WF Log-Loss (`36,131`) | WF RPS | WF Bin AUC | Hold-Out Log-Loss (`30,149`) | Hold-Out Acc | Hold-Out `dLL` vs `v3` |
+|---|---|---:|---:|---:|---:|---:|---:|
+| **`v3` (Archived)** | `HistGradientBoosting` (`G6+tier`, 25f) | 0.95121 | 0.19769 | 0.7690 | 0.95450 | 54.07% | — |
+| **`v4` (Ablation)** | `SoftVote_Ensemble` (`G6+tier`, 25f) | 0.95085 | 0.19755 | 0.7694 | 0.95343 | 54.15% | +0.00107 (`P=1.000`) |
+| **`v5` (Production)** | **`LightGBM` (`V5_ALL`, 55f)** | **0.94934** | **0.19725** | **0.7706** | **0.95222** | **54.25%** | **+0.00228 (`P=1.000`)** |
+
+### Key Production Details (`models/model_meta.json`)
+- **Feature Space (`V5_ALL`, 55 features):** Combines the 25 `G6+tier` club/lineup/Elo/league features with 30 strictly pre-kickoff player-combination features:
+  - `G8a` (10f): Bayesian-shrunk pairwise starter points/GD (`diff_pair_gd`, `own/opp_pair_pts`, `own/opp_pair_gd`), `DEF`–`DEF` goals conceded (`own/opp_def_pair_ga`), and prior assist links (`own/opp_assist_chem`).
+  - `G8b` (10f): Starter historical on-pitch `+/-` (`diff_player_pm`, `own/opp_player_pm_mean`), rolling 10-appearance `(G+A)/90` (`own/opp_xi_ga90`, `diff_xi_ga90`), 14-day fatigue minutes (`own/opp_xi_min14`), and within-XI valuation dispersion (`own/opp_xi_val_std`).
+  - `G8c` (10f): Tactical shape & balance (`own/opp_n_def`, `own/opp_n_att`, `own/opp_oop_cnt`, `own/opp_left_foot_frac`, `own/opp_captain_starts`).
+- **Confusion Matrix & Pruning Validation:** On the `30,149`-match Locked Hold-Out, `LightGBM (V5_ALL)` achieved the fewest severe wrong-winner reversals (`6,781` = `22.49%`, `71` fewer than `v3_HGB`) and highest raw Macro-F1 (`0.4018`), while leak-free gain pruning (`Top30–Top45`) degraded Log-Loss (`P = 0.000–0.086`).
+- **Live Serving Architecture:** `LGBMClassifier` (`model_bundle.joblib`, `0.80 MB`) + Poisson `HistGradientBoostingRegressor` + Dixon-Coles scoreline grid (`rho = -0.03`, region-rescaled to classifier W/D/L) + `v5_combo_state.zlib` (`9.42 MB`, `1,024,654` pairs, `110,465` players) with exact `mirror_v5()` + `sym_proba()` symmetry (`error < 1e-6`).

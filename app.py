@@ -111,6 +111,7 @@ players_lite, boot_players, player_by_id, player_by_name, presets, categories, p
 player_search_blobs = []
 _blob_snapshots, _blob_historical, _snap_count = None, None, 0
 _blob_pair_synergy, _pair_synergy = None, None
+_v5_combo_state = None
 _data_lock = threading.Lock()
 _hist_lock = threading.Lock()
 _hist_ready = threading.Event()
@@ -118,7 +119,7 @@ _models_lock = threading.Lock()
 _models_ready = threading.Event()
 _pd_mod = None
 _np_mod = None
-USE_BUNDLE = os.environ.get('PITCHPULSE_USE_BUNDLE', '0').strip() == '1' and os.path.exists(
+USE_BUNDLE = os.environ.get('PITCHPULSE_USE_BUNDLE', '1').strip() == '1' and os.path.exists(
     os.path.join(DATA_DIR, 'models', 'model_bundle.joblib')
 )
 MODEL_BUNDLE = None
@@ -704,6 +705,7 @@ def _run_sync_once():
             reload_supabase_data()
         else:
             _apply_local_player_deltas()
+        _refresh_v5_combo_from_sync()
         return {'status': 'success', 'synced': res, 'matches_synced': _sync_state['matches_synced'], 'last_sync': now_iso}
     except Exception as e:
         _sync_state['last_error'] = str(e)
@@ -1493,8 +1495,155 @@ def get_match_context(team_a, team_b, data):
     }
 
 
+def _refresh_v5_combo_from_sync():
+    """Incrementally update in-memory v5 pair_stats/player_stats from newly synced finished matches."""
+    if _v5_combo_state is None:
+        return
+    try:
+        st = get_local_sync_state() or {}
+        finished = st.get('finished_matches') or []
+        if not finished:
+            return
+        seen = _v5_combo_state.setdefault('_synced_ids', set())
+        pair_stats = _v5_combo_state.get('pair_stats')
+        player_stats = _v5_combo_state.get('player_stats')
+        if pair_stats is None or player_stats is None:
+            return
+        for m in finished:
+            mid = m.get('match_id') or m.get('id')
+            if not mid or mid in seen:
+                continue
+            hg, ag = m.get('home_goals'), m.get('away_goals')
+            if hg is None or ag is None:
+                continue
+            seen.add(mid)
+            raw = m.get('raw_json') or {}
+            for side_key, pts, gd in (
+                ('homeClub', 3.0 if hg > ag else (1.0 if hg == ag else 0.0), float(hg - ag)),
+                ('awayClub', 3.0 if ag > hg else (1.0 if hg == ag else 0.0), float(ag - hg)),
+            ):
+                pids = [int(p['id']) for p in (((raw.get(side_key) or {}).get('lineup') or {}).get('players') or []) if str(p.get('id', '')).isdigit()]
+                for a in range(len(pids)):
+                    pa = pids[a]
+                    if pa in player_stats:
+                        ps, pgd, ga90, m14, nc, il, cs = player_stats[pa]
+                        player_stats[pa] = (ps + 1, round(pgd + gd, 1), ga90, m14, nc, il, cs)
+                    for b in range(a + 1, len(pids)):
+                        pb = pids[b]
+                        k = (pa << 32) | pb if pa < pb else (pb << 32) | pa
+                        pn, ppts, pgd = pair_stats.get(k, (0, 0.0, 0.0))
+                        pair_stats[k] = (pn + 1, round(ppts + pts, 1), round(pgd + gd, 1))
+    except Exception:
+        pass
+
+
+def _get_v5_combo_state():
+    global _v5_combo_state
+    if _v5_combo_state is not None:
+        return _v5_combo_state
+    with _models_lock:
+        if _v5_combo_state is None:
+            path = os.path.join(DATA_DIR, 'models', 'v5_combo_state.zlib')
+            if os.path.exists(path):
+                with open(path, 'rb') as fh:
+                    _v5_combo_state = pickle.loads(zlib.decompress(fh.read()))
+            else:
+                _v5_combo_state = {}
+    return _v5_combo_state
+
+
+def _compute_v5_side_features(starters, combo):
+    """Compute the 13 side-level v5 player-combination features from live starting XI."""
+    m = len(starters)
+    if not m:
+        return (1.35, 0.0, 1.35, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 2.0, 0.0, 0.0, 0.0)
+    pair_stats = combo.get('pair_stats') or {}
+    def_pair_stats = combo.get('def_pair_stats') or {}
+    assist_links = combo.get('assist_links') or {}
+    player_stats = combo.get('player_stats') or {}
+    code_to_line = {1: 'GK', 2: 'DEF', 3: 'MID', 4: 'ATT'}
+    assist_denom = math.log1p(10.0)
+
+    pids = []
+    lines = []
+    log_vals = []
+    for p in starters:
+        pid = p.get('id')
+        pids.append(int(pid) if pid is not None else None)
+        sp = p.get('slot_pos') or p.get('pos') or p.get('role') or 'MID'
+        lines.append(ROLE_TO_GROUP.get(sp, sp if sp in ('GK', 'DEF', 'MID', 'ATT') else 'MID'))
+        try:
+            v = max(0.0, float(p.get('val') or 0.0))
+        except (TypeError, ValueError):
+            v = 0.0
+        log_vals.append(math.log1p(v))
+
+    if m >= 2:
+        sum_p_pts = sum_p_gd = sum_def_ga = sum_ast = 0.0
+        n_pairs = n_def_pairs = n_att_pairs = 0
+        for a in range(m):
+            pa, la = pids[a], lines[a]
+            for b in range(a + 1, m):
+                pb, lb = pids[b], lines[b]
+                if pa is not None and pb is not None:
+                    k = (pa << 32) | pb if pa < pb else (pb << 32) | pa
+                    pn, ppts, pgd = pair_stats.get(k, (0, 0.0, 0.0))
+                else:
+                    pn, ppts, pgd = 0, 0.0, 0.0
+                sum_p_pts += (ppts + 5.0 * 1.35) / (pn + 5.0)
+                sum_p_gd += pgd / (pn + 5.0)
+                n_pairs += 1
+                if la == 'DEF' and lb == 'DEF':
+                    dn, dga = def_pair_stats.get(k, (0, 0.0)) if (pa is not None and pb is not None) else (0, 0.0)
+                    sum_def_ga += (dga + 4.0 * 1.35) / (dn + 4.0)
+                    n_def_pairs += 1
+                if la in ('ATT', 'MID') and lb in ('ATT', 'MID'):
+                    ac = assist_links.get(k, 0) if (pa is not None and pb is not None) else 0
+                    if ac > 0:
+                        s = math.log1p(ac) / assist_denom
+                        sum_ast += 1.0 if s > 1.0 else s
+                    n_att_pairs += 1
+        mean_p_pts = sum_p_pts / n_pairs
+        mean_p_gd = sum_p_gd / n_pairs
+        mean_def_ga = (sum_def_ga / n_def_pairs) if n_def_pairs > 0 else 1.35
+        mean_ast = (sum_ast / n_att_pairs) if n_att_pairs > 0 else 0.0
+    else:
+        mean_p_pts, mean_p_gd, mean_def_ga, mean_ast = 1.35, 0.0, 1.35, 0.0
+
+    sum_pm = sum_ga90 = sum_min14 = 0.0
+    n_def = n_att = oop_cnt = left_cnt = 0.0
+    max_cs = 0
+    for idx, pid in enumerate(pids):
+        ln = lines[idx]
+        if ln == 'DEF':
+            n_def += 1.0
+        elif ln == 'ATT':
+            n_att += 1.0
+        if pid is not None and pid in player_stats:
+            ps, pgd, ga90, m14, ncode, is_l, cs = player_stats[pid]
+            sum_pm += pgd / (ps + 8.0)
+            sum_ga90 += ga90
+            sum_min14 += min(m14, 450.0)
+            nl = code_to_line.get(ncode)
+            if nl is not None and ln != nl:
+                oop_cnt += 1.0
+            left_cnt += is_l
+            if cs > max_cs:
+                max_cs = cs
+        else:
+            sum_ga90 += 0.12
+
+    mean_lv = sum(log_vals) / m
+    xi_val_std = math.sqrt(sum((x - mean_lv) ** 2 for x in log_vals) / m)
+    return (
+        mean_p_pts, mean_p_gd, mean_def_ga, mean_ast,
+        sum_pm / m, sum_ga90, sum_min14 / m, xi_val_std,
+        n_def, n_att, oop_cnt, left_cnt / m, math.log1p(max_cs),
+    )
+
+
 def build_bundle_feature_pair(team_a_name, team_b_name, st_a, st_b, stats_a, stats_b, data, ctx=None):
-    from features import build_feature_row, mirror
+    from features import build_feature_row, mirror, mirror_v5
     ctx = ctx or get_match_context(team_a_name, team_b_name, data)
     form_gd_diff = (ctx['gf_a'] - ctx['ga_a']) - (ctx['gf_b'] - ctx['ga_b'])
     f_ab = build_feature_row(
@@ -1506,7 +1655,113 @@ def build_bundle_feature_pair(team_a_name, team_b_name, st_a, st_b, stats_a, sta
         ctx['league_avg_goals'], ctx['league_home_win_rate'], ctx['league_tier_factor'],
         neutral=ctx['neutral'],
     )
+    if MODEL_BUNDLE is not None and (MODEL_BUNDLE.get('version') == 'v5_player_combo' or len(MODEL_BUNDLE.get('feats', [])) == 55):
+        combo = _get_v5_combo_state()
+        own = _compute_v5_side_features(st_a, combo)
+        opp = _compute_v5_side_features(st_b, combo)
+        f_ab.update({
+            'own_pair_pts': own[0], 'opp_pair_pts': opp[0], 'diff_pair_pts': own[0] - opp[0],
+            'own_pair_gd': own[1], 'opp_pair_gd': opp[1], 'diff_pair_gd': own[1] - opp[1],
+            'own_def_pair_ga': own[2], 'opp_def_pair_ga': opp[2],
+            'own_assist_chem': own[3], 'opp_assist_chem': opp[3],
+            'own_player_pm_mean': own[4], 'opp_player_pm_mean': opp[4], 'diff_player_pm': own[4] - opp[4],
+            'own_xi_ga90': own[5], 'opp_xi_ga90': opp[5], 'diff_xi_ga90': own[5] - opp[5],
+            'own_xi_min14': own[6], 'opp_xi_min14': opp[6],
+            'own_xi_val_std': own[7], 'opp_xi_val_std': opp[7],
+            'own_n_def': own[8], 'opp_n_def': opp[8],
+            'own_n_att': own[9], 'opp_n_att': opp[9],
+            'own_oop_cnt': own[10], 'opp_oop_cnt': opp[10],
+            'own_left_foot_frac': own[11], 'opp_left_foot_frac': opp[11],
+            'own_captain_starts': own[12], 'opp_captain_starts': opp[12],
+        })
+        return f_ab, mirror_v5(f_ab), ctx
     return f_ab, mirror(f_ab), ctx
+
+
+_V5_SHAP_GROUPS = [
+    ('Starting XI quality', {'diff_overall_mean', 'own_att', 'opp_att', 'own_def', 'opp_def', 'own_gk', 'opp_gk'}),
+    ('Starter on-pitch +/-', {'diff_player_pm', 'own_player_pm_mean', 'opp_player_pm_mean'}),
+    ('Pairwise XI chemistry', {'diff_pair_gd', 'own_pair_gd', 'opp_pair_gd', 'diff_pair_pts', 'own_pair_pts', 'opp_pair_pts', 'own_def_pair_ga', 'opp_def_pair_ga', 'own_assist_chem', 'opp_assist_chem', 'diff_cohesion'}),
+    ('Squad value & balance', {'diff_market_val_log', 'own_xi_val_std', 'opp_xi_val_std'}),
+    ('Club Elo strength', {'diff_elo', 'own_elo', 'opp_elo', 'sum_elo'}),
+    ('Scoring & starter G+A/90', {'own_xi_ga90', 'opp_xi_ga90', 'diff_xi_ga90', 'diff_form_gd_5', 'own_gf10', 'opp_gf10', 'own_ga10', 'opp_ga10'}),
+    ('Bench depth & captaincy', {'diff_sub_mean', 'own_captain_starts', 'opp_captain_starts'}),
+    ('Rest & 14-day fatigue', {'own_rest', 'opp_rest', 'own_xi_min14', 'opp_xi_min14'}),
+    ('Venue & league context', {'home_flag', 'league_home_win_rate', 'league_avg_goals', 'league_tier_factor'}),
+]
+
+
+def _compute_v5_shap_drivers(bundle, X_ab, X_ba):
+    """Exact symmetrical TreeSHAP net Home-vs-Away log-odds impact per semantic feature group."""
+    clf = bundle.get('clf')
+    booster = getattr(clf, 'booster_', None)
+    if booster is None:
+        return []
+    np = _np_mod
+    feats = bundle['feats']
+    nf = len(feats)
+    c_ab = np.asarray(booster.predict(X_ab, pred_contrib=True)).reshape(3, nf + 1)
+    c_ba = np.asarray(booster.predict(X_ba, pred_contrib=True)).reshape(3, nf + 1)
+    idx_map = {f: i for i, f in enumerate(feats)}
+    drivers = []
+    for label, fset in _V5_SHAP_GROUPS:
+        idxs = [idx_map[f] for f in fset if f in idx_map]
+        if not idxs:
+            continue
+        sum_ab = float((c_ab[2, idxs] - c_ab[0, idxs]).sum())
+        sum_ba = float((c_ba[0, idxs] - c_ba[2, idxs]).sum())
+        impact = 0.5 * (sum_ab + sum_ba)
+        if abs(impact) >= 0.005:
+            drivers.append({
+                'label': label,
+                'impact': round(impact, 3),
+                'favours': 'home' if impact >= 0.0 else 'away',
+            })
+    drivers.sort(key=lambda d: abs(d['impact']), reverse=True)
+    return drivers[:6]
+
+
+def _extract_pitch_links(starters, combo, max_links=8):
+    """Extract top recurring pairwise synergy & assist links among resolved starters."""
+    m = len(starters)
+    if m < 2 or not combo:
+        return []
+    pair_stats = combo.get('pair_stats') or {}
+    assist_links = combo.get('assist_links') or {}
+    links = []
+    for i in range(m):
+        pi = starters[i].get('id')
+        if pi is None:
+            continue
+        pi = int(pi)
+        for j in range(i + 1, m):
+            pj = starters[j].get('id')
+            if pj is None:
+                continue
+            pj = int(pj)
+            k = (pi << 32) | pj if pi < pj else (pj << 32) | pi
+            pn, _ppts, pgd = pair_stats.get(k, (0, 0.0, 0.0))
+            ac = assist_links.get(k, 0)
+            gd_pg = pgd / pn if pn > 0 else 0.0
+            if ac >= 2:
+                kind = 'assist'
+            elif pn >= 5 and gd_pg >= 0.25:
+                kind = 'strong'
+            elif pn >= 5 and gd_pg <= -0.25:
+                kind = 'weak'
+            else:
+                continue
+            score = ac * 3.0 + abs(pgd)
+            links.append((score, {
+                'i': i, 'j': j,
+                'starts': int(pn),
+                'gd_per_game': round(gd_pg, 2),
+                'assists': int(ac),
+                'kind': kind,
+                'names': f"{starters[i].get('name', '')} + {starters[j].get('name', '')}",
+            }))
+    links.sort(key=lambda x: x[0], reverse=True)
+    return [item for _, item in links[:max_links]]
 
 
 def _predict_with_bundle(bundle, f_ab, f_ba, stats_a, stats_b):
@@ -1527,7 +1782,8 @@ def _predict_with_bundle(bundle, f_ab, f_ba, stats_a, stats_b):
     p_b_win, p_draw, p_a_win = sym_proba(bundle['clf'], X_ab, X_ba)[0].tolist()
     raw_grid = score_grid(xg_a, xg_b, bundle['rho'])
     grid = rescale_grid_to_wdl(raw_grid, p_b_win, p_draw, p_a_win)
-    return p_a_win, p_draw, p_b_win, xg_a, xg_b, grid
+    xai_drivers = _compute_v5_shap_drivers(bundle, X_ab, X_ba)
+    return p_a_win, p_draw, p_b_win, xg_a, xg_b, grid, xai_drivers
 
 
 def build_legacy_feature_pair(stats_a, stats_b, st_a, st_b, form_pts_a=1.8, form_pts_b=1.8,
@@ -1601,9 +1857,18 @@ def predict():
         stats_b, st_b, sb_b = aggregate_team_advanced(starters_b, subs_b, team_b_name, report_date=report_date)
         
         confidence_cap = None
+        xai_drivers = []
+        pitch_links = {'home': [], 'away': []}
+        f_ab = None
         if USE_BUNDLE and MODEL_BUNDLE is not None:
             f_ab, f_ba, ctx = build_bundle_feature_pair(team_a_name, team_b_name, st_a, st_b, stats_a, stats_b, data)
-            p_a_win, p_draw, p_b_win, xg_a, xg_b, grid = _predict_with_bundle(MODEL_BUNDLE, f_ab, f_ba, stats_a, stats_b)
+            p_a_win, p_draw, p_b_win, xg_a, xg_b, grid, xai_drivers = _predict_with_bundle(MODEL_BUNDLE, f_ab, f_ba, stats_a, stats_b)
+            if MODEL_BUNDLE.get('version') == 'v5_player_combo' or len(MODEL_BUNDLE.get('feats', [])) == 55:
+                combo = _get_v5_combo_state()
+                pitch_links = {
+                    'home': _extract_pitch_links(st_a, combo),
+                    'away': _extract_pitch_links(st_b, combo),
+                }
             score_matrix = [{
                 'score': f"{i} - {j}",
                 'team_a_goals': i,
@@ -1704,6 +1969,12 @@ def predict():
             ('Age-prime factor', stats_a['starter_prime_mean'] * 100, stats_b['starter_prime_mean'] * 100),
             ('Lineup chemistry (shared matches)', cohesion_proxy(st_a) * 100, cohesion_proxy(st_b) * 100),
             ('Bench depth', stats_a['sub_overall_mean'], stats_b['sub_overall_mean'])]]
+        if f_ab is not None and 'own_pair_gd' in f_ab:
+            clip_idx = lambda v: round(max(10.0, min(95.0, 50.0 + 25.0 * float(v))), 1)
+            metrics.extend([
+                ('Pairwise GD synergy (v5)', clip_idx(f_ab['own_pair_gd']), clip_idx(f_ab['opp_pair_gd'])),
+                ('Starter on-pitch +/- (v5)', clip_idx(f_ab['own_player_pm_mean']), clip_idx(f_ab['opp_player_pm_mean'])),
+            ])
         tactical = [{'label': l, 'home': round(x, 1), 'away': round(y, 1)} for l, x, y in metrics]
 
         # Knockout: drawn after 90' -> shootout. Shootouts ~coin flip; only GK gap tilts it (capped 42-58%).
@@ -1772,10 +2043,17 @@ def predict():
             if top_score['score'] != overall_top_score['score']
             else f"Most likely score {top_score['score']} ({top_score['prob']}% | xG {xg_a:.2f} - {xg_b:.2f}); over 2.5 goals {over25}%."
         )
+        edge_txt = (
+            f"Top v5 model driver (SHAP): {xai_drivers[0]['label']} favours "
+            f"{team_a_name if xai_drivers[0]['favours'] == 'home' else team_b_name} "
+            f"({abs(xai_drivers[0]['impact']):.2f} log-odds)."
+            if xai_drivers else
+            f"Biggest edge: {big['label']} favours {team_a_name if big['home'] > big['away'] else team_b_name} ({big['home']} vs {big['away']})."
+        )
         points = [
             f"Win probability: {team_a_name} {pa}% | Draw {pdr}% | {team_b_name} {pb}%.",
             score_note,
-            f"Biggest edge: {big['label']} favours {team_a_name if big['home'] > big['away'] else team_b_name} ({big['home']} vs {big['away']}).",
+            edge_txt,
             f"Top scoring threats: {scorers_a[0]['name']} ({team_a_name}, {scorers_a[0]['anytime_prob']}%), {scorers_b[0]['name']} ({team_b_name}, {scorers_b[0]['anytime_prob']}%)."]
         if ko:
             points.append(f"If level after 90 min ({ko['shootout_prob']}%), shootout is near coin-flip: {team_a_name} {ko['shootout_home']}%. Advance: {team_a_name} {ko['advance_home']}%, {team_b_name} {ko['advance_away']}%.")
@@ -1792,6 +2070,7 @@ def predict():
 
         return jsonify({
             'status': 'success', 'home_name': team_a_name, 'away_name': team_b_name,
+            'model_version': MODEL_BUNDLE.get('version', 'v3') if (USE_BUNDLE and MODEL_BUNDLE is not None) else 'legacy',
             'home_crest': _get_team_crest(team_a_name),
             'away_crest': _get_team_crest(team_b_name),
             'winner_key': active_verdict,
@@ -1807,10 +2086,114 @@ def predict():
                                  'most_likely_score': top_score['score'], 'top_scores': score_matrix[:6], 'score_grid': score_grid, 'over_2_5_prob': over25},
             'goalscorers': {'home': scorers_a[:6], 'away': scorers_b[:6]},
             'tactical_metrics': tactical,
+            'xai_drivers': xai_drivers,
+            'pitch_links': pitch_links,
             'lineups': {'home': starter_rows(st_a) + sub_rows(sb_a), 'away': starter_rows(st_b) + sub_rows(sb_b)},
             'home_stats': stats_a, 'away_stats': stats_b,
             'inputs': {'home_form_pts': form_pts_a, 'away_form_pts': form_pts_b, 'knockout': bool(data.get('knockout')), 'threshold_mode': active_mode, 'report_date': eff_report_date}
         })
+    except Exception as e:
+        return jsonify({'status': 'error', 'message': str(e)}), 400
+
+
+def _score_bench_swaps_for_side(side, team_a_name, team_b_name, starters_a_in, subs_a_in, starters_b_in, subs_b_in,
+                                stats_a, st_a, sb_a, stats_b, st_b, sb_b, data, ctx, base_p_home, base_p_away):
+    """Score every valid starter<->bench swap on `side` using a single vectorized sym_proba call."""
+    from retrain_gate import sym_proba
+    pd = _pd_mod
+    report_date = data.get('report_date')
+    st_in = starters_a_in if side == 'home' else starters_b_in
+    sb_in = subs_a_in if side == 'home' else subs_b_in
+    st_res = st_a if side == 'home' else st_b
+    sb_res = sb_a if side == 'home' else sb_b
+    tname = team_a_name if side == 'home' else team_b_name
+    base_win = base_p_home if side == 'home' else base_p_away
+
+    if not st_in or not sb_in:
+        return []
+
+    cand_rows_ab, cand_rows_ba, meta = [], [], []
+    for s_idx, cur_st in enumerate(st_in):
+        slot_pos = cur_st.get('slot_pos') or 'MID'
+        slot_grp = ROLE_TO_GROUP.get(slot_pos, slot_pos)
+        cur_nat = st_res[s_idx].get('pos', 'MID') if s_idx < len(st_res) else 'MID'
+        for b_idx, cand_sb in enumerate(sb_in):
+            cand_nat = sb_res[b_idx].get('pos', 'MID') if b_idx < len(sb_res) else 'MID'
+            if slot_grp == 'GK' and cur_nat == 'GK' and cand_nat != 'GK':
+                continue
+            if slot_grp != 'GK' and cand_nat == 'GK':
+                continue
+            new_st_in = list(st_in)
+            new_sb_in = list(sb_in)
+            new_st_in[s_idx] = {**cand_sb, 'slot_pos': slot_pos}
+            new_sb_in[b_idx] = {**cur_st, 'slot_pos': 'SUB'}
+            new_stats, new_st_res, _ = aggregate_team_advanced(new_st_in, new_sb_in, tname, report_date=report_date)
+            if side == 'home':
+                f_ab, f_ba, _ = build_bundle_feature_pair(team_a_name, team_b_name, new_st_res, st_b, new_stats, stats_b, data, ctx=ctx)
+            else:
+                f_ab, f_ba, _ = build_bundle_feature_pair(team_a_name, team_b_name, st_a, new_st_res, stats_a, new_stats, data, ctx=ctx)
+            cand_rows_ab.append(f_ab)
+            cand_rows_ba.append(f_ba)
+            meta.append((s_idx, b_idx, slot_pos, cur_st.get('name', ''), cand_sb.get('name', '')))
+
+    if not cand_rows_ab:
+        return []
+    feats = MODEL_BUNDLE['feats']
+    X_ab = pd.DataFrame(cand_rows_ab)[feats]
+    X_ba = pd.DataFrame(cand_rows_ba)[feats]
+    probs = sym_proba(MODEL_BUNDLE['clf'], X_ab, X_ba)  # cols: [away, draw, home]
+    out = []
+    for idx, (s_idx, b_idx, slot_pos, out_nm, in_nm) in enumerate(meta):
+        new_win = float(probs[idx, 2] if side == 'home' else probs[idx, 0])
+        gain_pct = round((new_win - base_win) * 100.0, 2)
+        out.append({
+            'side': side,
+            'slot_idx': s_idx,
+            'sub_idx': b_idx,
+            'slot_pos': slot_pos,
+            'out_name': out_nm,
+            'in_name': in_nm,
+            'gain_pct': gain_pct,
+            'new_win_pct': round(new_win * 100.0, 1),
+        })
+    out.sort(key=lambda x: x['gain_pct'], reverse=True)
+    return out
+
+
+@app.route('/api/suggest-sub', methods=['POST'])
+def suggest_sub():
+    try:
+        _ensure_models()
+        if not USE_BUNDLE or MODEL_BUNDLE is None:
+            return jsonify({'status': 'error', 'message': 'Model bundle not active'}), 400
+        data = request.get_json() or {}
+        team_a_name = data.get('home_name', 'Squad 1')
+        team_b_name = data.get('away_name', 'Squad 2')
+        report_date = data.get('report_date')
+        norm_date, _, _ = _normalize_date(report_date)
+        if norm_date and norm_date < '2026-11-01':
+            _ensure_hist()
+
+        st_a_in = data.get('home_starters', [])
+        sb_a_in = data.get('home_subs', [])
+        st_b_in = data.get('away_starters', [])
+        sb_b_in = data.get('away_subs', [])
+        stats_a, st_a, sb_a = aggregate_team_advanced(st_a_in, sb_a_in, team_a_name, report_date=report_date)
+        stats_b, st_b, sb_b = aggregate_team_advanced(st_b_in, sb_b_in, team_b_name, report_date=report_date)
+
+        f_ab, f_ba, ctx = build_bundle_feature_pair(team_a_name, team_b_name, st_a, st_b, stats_a, stats_b, data)
+        p_a_win, _, p_b_win, _, _, _, _ = _predict_with_bundle(MODEL_BUNDLE, f_ab, f_ba, stats_a, stats_b)
+
+        req_side = data.get('side', 'both')
+        sides = ['home', 'away'] if req_side not in ('home', 'away') else [req_side]
+        all_suggs = []
+        for s in sides:
+            all_suggs.extend(_score_bench_swaps_for_side(
+                s, team_a_name, team_b_name, st_a_in, sb_a_in, st_b_in, sb_b_in,
+                stats_a, st_a, sb_a, stats_b, st_b, sb_b, data, ctx, p_a_win, p_b_win
+            ))
+        all_suggs.sort(key=lambda x: x['gain_pct'], reverse=True)
+        return jsonify({'status': 'success', 'suggestions': all_suggs[:3]})
     except Exception as e:
         return jsonify({'status': 'error', 'message': str(e)}), 400
 

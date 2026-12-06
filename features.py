@@ -43,6 +43,43 @@ def mirror(f):
     return m
 
 
+V5_EXTRA_ANTISYMMETRIC = ["diff_pair_pts", "diff_pair_gd", "diff_player_pm", "diff_xi_ga90"]
+V5_EXTRA_SWAP_PAIRS = [
+    ("own_pair_pts", "opp_pair_pts"),
+    ("own_pair_gd", "opp_pair_gd"),
+    ("own_def_pair_ga", "opp_def_pair_ga"),
+    ("own_assist_chem", "opp_assist_chem"),
+    ("own_player_pm_mean", "opp_player_pm_mean"),
+    ("own_xi_ga90", "opp_xi_ga90"),
+    ("own_xi_min14", "opp_xi_min14"),
+    ("own_xi_val_std", "opp_xi_val_std"),
+    ("own_n_def", "opp_n_def"),
+    ("own_n_att", "opp_n_att"),
+    ("own_oop_cnt", "opp_oop_cnt"),
+    ("own_left_foot_frac", "opp_left_foot_frac"),
+    ("own_captain_starts", "opp_captain_starts"),
+]
+V5_FEATURE_COLS = (
+    list(FEATURE_COLS)
+    + ["diff_pair_pts", "diff_pair_gd", "own_pair_pts", "opp_pair_pts", "own_pair_gd", "opp_pair_gd",
+       "own_def_pair_ga", "opp_def_pair_ga", "own_assist_chem", "opp_assist_chem"]
+    + ["diff_player_pm", "diff_xi_ga90", "own_player_pm_mean", "opp_player_pm_mean", "own_xi_ga90", "opp_xi_ga90",
+       "own_xi_min14", "opp_xi_min14", "own_xi_val_std", "opp_xi_val_std"]
+    + ["own_n_def", "opp_n_def", "own_n_att", "opp_n_att", "own_oop_cnt", "opp_oop_cnt",
+       "own_left_foot_frac", "opp_left_foot_frac", "own_captain_starts", "opp_captain_starts"]
+)
+
+
+def mirror_v5(f):
+    """Mirror all 55 v5 features (G6+tier + G8a + G8b + G8c)."""
+    m = mirror(f)
+    for k in V5_EXTRA_ANTISYMMETRIC:
+        m[k] = -f[k]
+    for own, opp in V5_EXTRA_SWAP_PAIRS:
+        m[own], m[opp] = f[opp], f[own]
+    return m
+
+
 def build_feature_row(
     stats_a, stats_b,
     cohesion_a, cohesion_b,

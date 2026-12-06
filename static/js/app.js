@@ -163,6 +163,8 @@ let activeChartMetric = 'rating';
 let dlgFilterMode = 'exact';
 let dlgUserPickedFilter = false;
 let dlgSourceMode = 'squad';
+let showPitchChem = true;
+let prevPredSnap = null;
 let dlgSummaryReqId = 0;
 let pitchViewMode = matchMedia('(max-width:760px)').matches ? 'home' : 'both';
 let pitchViewUserPicked = false;
@@ -366,6 +368,17 @@ async function init() {
       pitchViewUserPicked = true;
       render();
     };
+  }
+  if ($('pitch-chem-btn')) {
+    $('pitch-chem-btn').onclick = () => {
+      showPitchChem = !showPitchChem;
+      $('pitch-chem-btn').classList.toggle('active', showPitchChem);
+      $('pitch-chem-btn').setAttribute('aria-pressed', showPitchChem ? 'true' : 'false');
+      renderPitch();
+    };
+  }
+  if ($('suggest-sub-btn')) {
+    $('suggest-sub-btn').onclick = () => suggestBestSub();
   }
   if ($('pitch-swap-mode-btn')) {
     $('pitch-swap-mode-btn').onclick = () => {
@@ -845,6 +858,12 @@ function invertPrediction(d) {
     },
     goalscorers: { home: d.goalscorers?.away || [], away: d.goalscorers?.home || [] },
     tactical_metrics: (d.tactical_metrics || []).map(m => ({ ...m, home: m.away, away: m.home })),
+    xai_drivers: (d.xai_drivers || []).map(x => ({
+      ...x,
+      impact: -Number(x.impact || 0),
+      favours: x.favours === 'home' ? 'away' : 'home'
+    })),
+    pitch_links: { home: d.pitch_links?.away || [], away: d.pitch_links?.home || [] },
     summary: {
       ...d.summary,
       headline: invHeadTuned,
@@ -1282,9 +1301,11 @@ function render() {
   status();
 }
 
-function pitchSVG(v) {
+function pitchSVG(v, linksSvg = '') {
   const g = `<g fill="none" stroke="rgba(255,252,245,0.44)" stroke-width=".38"><rect x="1" y="1" width="103" height="66"/><path d="M52.5 1V67"/><circle cx="52.5" cy="34" r="9.15"/><rect x="1" y="13.84" width="16.5" height="40.32"/><rect x="87.5" y="13.84" width="16.5" height="40.32"/><rect x="1" y="24.84" width="5.5" height="18.32"/><rect x="98.5" y="24.84" width="5.5" height="18.32"/><path d="M17.5 26.7A9.15 9.15 0 0 1 17.5 41.3M87.5 26.7A9.15 9.15 0 0 0 87.5 41.3"/><path d="M1 3A2 2 0 0 0 3 1M102 1A2 2 0 0 0 104 3M1 65A2 2 0 0 1 3 67M102 67A2 2 0 0 1 104 65"/></g><g fill="rgba(255,252,245,0.72)"><circle cx="52.5" cy="34" r=".55"/><circle cx="12" cy="34" r=".55"/><circle cx="93" cy="34" r=".55"/></g>`;
-  return v ? `<svg viewBox="0 0 68 105" preserveAspectRatio="none" aria-hidden="true"><g transform="translate(0 105) rotate(-90)">${g}</g></svg>` : `<svg viewBox="0 0 105 68" preserveAspectRatio="none" aria-hidden="true">${g}</svg>`;
+  return v
+    ? `<svg viewBox="0 0 68 105" preserveAspectRatio="none" aria-hidden="true"><g transform="translate(0 105) rotate(-90)">${g}</g>${linksSvg}</svg>`
+    : `<svg viewBox="0 0 105 68" preserveAspectRatio="none" aria-hidden="true">${g}${linksSvg}</svg>`;
 }
 
 function renderPitch() {
@@ -1293,14 +1314,16 @@ function renderPitch() {
   el.classList.toggle('vert', v);
   el.classList.toggle('single-team', single);
   const armedP = swapArmed ? playerAt(swapArmed) : null;
-  let h = pitchSVG(v);
   const visibleTeams = single ? [pitchViewMode] : TEAMS;
+  const vbW = v ? 68 : 105, vbH = v ? 105 : 68;
+  const slotCoords = { home: [], away: [] };
+  let tokHtml = '';
   visibleTeams.forEach(t => {
     const home = t === 'home';
     const wm = single
       ? 'left:50%;top:50%'
       : (v ? `left:50%;top:${home ? 78 : 22}%` : `left:${home ? 26 : 74}%;top:50%`);
-    h += `<div class="wm" style="${wm}">${esc(shortTeamLabel(t)) || ''}</div>`;
+    tokHtml += `<div class="wm" style="${wm}">${esc(shortTeamLabel(t)) || ''}</div>`;
     layout(T[t].formation).forEach((pt, i) => {
       let left, top;
       if (single) {
@@ -1312,6 +1335,7 @@ function renderPitch() {
         left = v ? w : u;
         top = v ? 1 - u : w;
       }
+      slotCoords[t][i] = { x: left * vbW, y: top * vbH };
       const p = T[t].slots[i];
       const pen = p ? oopPenalty(p, pt.role) : 0;
       const e = p ? eff(p, pt.role) : 0;
@@ -1344,7 +1368,7 @@ function renderPitch() {
       if (p) {
         const imgUrl = p.image_url || byId.get(p.id)?.image_url || '';
         const tierCls = ratingTier(e);
-        h += `<button type="button" class="tok ${t} ${tierCls} ${cardCls}${armedCls}${swapHintCls}" style="left:${left * 100}%;top:${top * 100}%" data-t="${t}" data-i="${i}" aria-label="${escRaw(label)}" title="${escRaw(tip)}">
+        tokHtml += `<button type="button" class="tok ${t} ${tierCls} ${cardCls}${armedCls}${swapHintCls}" style="left:${left * 100}%;top:${top * 100}%" data-t="${t}" data-i="${i}" aria-label="${escRaw(label)}" title="${escRaw(tip)}">
           <span class="tok-top">
             <span class="tok-av">${avatarHtml(imgUrl, p.name, 'tok-pic', e)}</span>
             ${deltaBadge}
@@ -1355,7 +1379,7 @@ function renderPitch() {
           ${swapFitChip}
         </button>`;
       } else {
-        h += `<button type="button" class="tok ${t} empty${armedCls}${swapHintCls}" style="left:${left * 100}%;top:${top * 100}%" data-t="${t}" data-i="${i}" aria-label="${escRaw(label)}" title="${escRaw(tip)}">
+        tokHtml += `<button type="button" class="tok ${t} empty${armedCls}${swapHintCls}" style="left:${left * 100}%;top:${top * 100}%" data-t="${t}" data-i="${i}" aria-label="${escRaw(label)}" title="${escRaw(tip)}">
           <span class="fut-plus">+</span>
           <span class="tok-name">${escRaw(pt.role)}</span>
           ${swapFitChip}
@@ -1363,7 +1387,22 @@ function renderPitch() {
       }
     });
   });
-  el.innerHTML = h;
+
+  let linksSvg = '';
+  if (showPitchChem && last?.pitch_links) {
+    const lines = [];
+    visibleTeams.forEach(t => {
+      const coords = slotCoords[t];
+      (last.pitch_links[t] || []).forEach(lk => {
+        const a = coords[lk.i], b = coords[lk.j];
+        if (!a || !b) return;
+        const cls = lk.kind === 'assist' ? 'chem-assist' : (lk.kind === 'weak' ? 'chem-weak' : 'chem-strong');
+        lines.push(`<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" class="${cls}"><title>${escRaw(lk.names)}: ${lk.starts} starts, ${lk.gd_per_game >= 0 ? '+' : ''}${lk.gd_per_game} GD/g, ${lk.assists} assists</title></line>`);
+      });
+    });
+    if (lines.length) linksSvg = `<g class="chem-links">${lines.join('')}</g>`;
+  }
+  el.innerHTML = pitchSVG(v, linksSvg) + tokHtml;
 }
 
 function renderBench() {
@@ -1696,9 +1735,19 @@ async function predict() {
   try {
     const d = await (await fetch('/api/predict', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
     if (d.status !== 'success') throw new Error(d.message);
+    if (last && last.home_name === d.home_name && last.away_name === d.away_name) {
+      prevPredSnap = {
+        home_name: last.home_name, away_name: last.away_name,
+        home: last.probabilities.home, draw: last.probabilities.draw, away: last.probabilities.away,
+        xg_h: last.score_prediction.projected_home_xg, xg_a: last.score_prediction.projected_away_xg,
+      };
+    } else {
+      prevPredSnap = null;
+    }
     last = d;
     updateExecutiveView(d);
     updateAnalystView(d);
+    if (showPitchChem) renderPitch();
   } catch (e) { err = e.message; console.error(e); }
   busy = false; $('predict-btn').textContent = 'Predict match'; status();
   if (err) $('status').textContent = `Could not predict: ${err}`;
@@ -1725,6 +1774,25 @@ function updateExecutiveView(d) {
   $('exec-conf').innerHTML = vc.confHtml;
   $('exec-strip').innerHTML = `${seg('s-home', pr.home)}${seg('s-draw', pr.draw)}${seg('s-away', pr.away)}`;
   $('exec-legend').innerHTML = `<span><b class="c-home">${h}</b> win</span><span>Draw</span><span><b class="c-away">${a}</b> win</span>`;
+
+  const deltaEl = $('exec-delta');
+  if (deltaEl) {
+    if (prevPredSnap && prevPredSnap.home_name === d.home_name && prevPredSnap.away_name === d.away_name) {
+      const dh = Number(pr.home) - Number(prevPredSnap.home);
+      const da = Number(pr.away) - Number(prevPredSnap.away);
+      const dxgH = Number(sp.projected_home_xg) - Number(prevPredSnap.xg_h);
+      if (Math.abs(dh) >= 0.1 || Math.abs(da) >= 0.1 || Math.abs(dxgH) >= 0.01) {
+        const fmt = (val, unit) => `${val >= 0 ? '+' : ''}${val.toFixed(unit === '%' ? 1 : 2)}${unit}`;
+        const cls = dh > 0.05 ? 'pos' : (dh < -0.05 ? 'neg' : '');
+        deltaEl.innerHTML = `<span class="delta-tag">What-if vs previous XI</span><span class="delta-val ${cls}">${h} ${fmt(dh, '%')} win · ${fmt(dxgH, ' xG')}</span>`;
+        deltaEl.hidden = false;
+      } else {
+        deltaEl.hidden = true;
+      }
+    } else {
+      deltaEl.hidden = true;
+    }
+  }
 
   if (d.knockout) {
     $('exec-ko-container').innerHTML = `
@@ -1835,7 +1903,91 @@ function updateAnalystView(d) {
     return `<div class="mr"><span>${esc(m.label)}</span><b>${Number(m.home).toFixed(1)}</b><div class="bar" style="--l:${m.home > m.away ? len : '0%'};--r:${m.away > m.home ? len : '0%'}"></div><b>${Number(m.away).toFixed(1)}</b></div>`;
   }).join('');
   $('analyst-metrics-bars').innerHTML = metrics;
+
+  const xaiBox = $('analyst-xai-drivers');
+  if (xaiBox) {
+    const drivers = d.xai_drivers || [];
+    if (drivers.length) {
+      const maxImp = Math.max(...drivers.map(x => Math.abs(x.impact)), 0.05);
+      xaiBox.innerHTML = `
+        <div class="xai-head">
+          <h3>v5 LightGBM TreeSHAP match drivers</h3>
+          <span class="sub">Exact symmetrical log-odds contribution (terracotta = ${h}, cobalt = ${a})</span>
+        </div>
+        <div class="xai-list">${drivers.map(x => {
+          const pct = Math.min(100, Math.abs(x.impact) / maxImp * 100).toFixed(0);
+          const isHome = x.favours === 'home';
+          return `<div class="xai-row">
+            <span class="xai-lbl">${escRaw(x.label)}</span>
+            <div class="xai-bar-wrap">
+              <div class="xai-bar ${isHome ? 'home' : 'away'}" style="width:${pct}%"></div>
+            </div>
+            <b class="xai-val ${isHome ? 'c-home' : 'c-away'}">${isHome ? h : a} (${x.impact >= 0 ? '+' : ''}${Number(x.impact).toFixed(2)})</b>
+          </div>`;
+        }).join('')}</div>`;
+      xaiBox.hidden = false;
+    } else {
+      xaiBox.hidden = true;
+    }
+  }
+
   $('analyst-results').hidden = false;
+}
+
+async function suggestBestSub() {
+  const btn = $('suggest-sub-btn');
+  const bar = $('sub-suggestion-bar');
+  if (!btn || !bar) return;
+  const pick = t => T[t].slots.map((p, i) => p && { id: p.id, name: p.name, slot_pos: layout(T[t].formation)[i].role }).filter(Boolean);
+  const body = {
+    home_name: T.home.name || 'Team A', away_name: T.away.name || 'Team B',
+    home_starters: pick('home'), away_starters: pick('away'),
+    home_subs: T.home.subs.map(p => ({ id: p.id, name: p.name, slot_pos: 'SUB' })),
+    away_subs: T.away.subs.map(p => ({ id: p.id, name: p.name, slot_pos: 'SUB' })),
+    home_form_pts: T.home.form, away_form_pts: T.away.form,
+    knockout: $('knockout')?.checked,
+    neutral: $('neutral') ? $('neutral').checked : true,
+    league_tier_factor: +($('wi-tier')?.value || 0.95),
+    report_date: $('wi-date')?.value || '2026-11',
+    side: (pitchViewMode === 'home' || pitchViewMode === 'away') ? pitchViewMode : 'both'
+  };
+  btn.disabled = true;
+  btn.textContent = 'Scanning...';
+  try {
+    const res = await (await fetch('/api/suggest-sub', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+    const top = res.suggestions?.[0];
+    if (!top) {
+      bar.innerHTML = `<span>No bench substitutes available to evaluate.</span><button type="button" class="btn ghost btn-xs" id="sub-sug-dismiss">Close</button>`;
+      bar.hidden = false;
+    } else {
+      const sideNm = top.side === 'home' ? T.home.name : T.away.name;
+      const sign = top.gain_pct >= 0 ? '+' : '';
+      bar.innerHTML = `
+        <span class="sub-sug-text"><b>Best sub (${esc(sideNm)}):</b> ${esc(top.out_name)} &rarr; <b>${esc(top.in_name)}</b> at ${escRaw(top.slot_pos)} (<b>${sign}${top.gain_pct.toFixed(1)}%</b> win &rarr; ${top.new_win_pct.toFixed(1)}%)</span>
+        <span class="sub-sug-actions">
+          <button type="button" class="btn btn-xs" id="sub-sug-apply">Apply &amp; predict</button>
+          <button type="button" class="btn ghost btn-xs" id="sub-sug-dismiss">Dismiss</button>
+        </span>`;
+      bar.hidden = false;
+      $('sub-sug-apply').onclick = () => {
+        const team = T[top.side];
+        const tmp = team.slots[top.slot_idx];
+        team.slots[top.slot_idx] = team.subs[top.sub_idx];
+        team.subs[top.sub_idx] = tmp;
+        bar.hidden = true;
+        render();
+        predict();
+      };
+    }
+    if ($('sub-sug-dismiss')) $('sub-sug-dismiss').onclick = () => { bar.hidden = true; };
+  } catch (e) {
+    bar.innerHTML = `<span>Could not evaluate subs: ${esc(e.message)}</span><button type="button" class="btn ghost btn-xs" id="sub-sug-dismiss">Close</button>`;
+    bar.hidden = false;
+    if ($('sub-sug-dismiss')) $('sub-sug-dismiss').onclick = () => { bar.hidden = true; };
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Best sub';
+  }
 }
 
 async function exportXlsx() {

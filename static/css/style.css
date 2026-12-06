@@ -4659,3 +4659,98 @@ dialog::backdrop {
     display: none;
   }
 }
+
+
+/* v5 Pitch Chemistry Overlay, What-If Delta, Best Sub & TreeSHAP Drivers */
+.chem-links line {
+  stroke-width: 0.52;
+  stroke-linecap: round;
+  opacity: 0.78;
+}
+.chem-links line.chem-strong {
+  stroke: #34d399;
+}
+.chem-links line.chem-assist {
+  stroke: #facc15;
+  stroke-width: 0.65;
+}
+.chem-links line.chem-weak {
+  stroke: #f87171;
+  stroke-dasharray: 1.4 1.1;
+}
+
+.whatif-delta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(31, 27, 22, 0.045);
+  border: 1px solid var(--line);
+  font-size: 12px;
+}
+.whatif-delta[hidden] { display: none; }
+.whatif-delta .delta-tag {
+  color: var(--muted);
+  font-weight: 500;
+}
+.whatif-delta .delta-val { font-weight: 600; font-family: var(--mono); }
+.whatif-delta .delta-val.pos { color: #15803d; }
+.whatif-delta .delta-val.neg { color: #b91c1c; }
+
+.sub-suggest-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(180, 83, 9, 0.08);
+  border: 1px solid rgba(180, 83, 9, 0.25);
+  font-size: 12.5px;
+}
+.sub-suggest-bar[hidden] { display: none; }
+.sub-sug-actions { display: flex; gap: 6px; align-items: center; }
+
+.xai-drivers-box {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.xai-drivers-box[hidden] { display: none; }
+.xai-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.xai-head h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.xai-list { display: grid; gap: 7px; }
+.xai-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 195px) 1fr minmax(120px, 165px);
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.xai-bar-wrap {
+  height: 8px;
+  background: rgba(31, 27, 22, 0.07);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.xai-bar { height: 100%; border-radius: 999px; }
+.xai-bar.home { background: var(--home); }
+.xai-bar.away { background: var(--away); }
+.xai-val { text-align: right; font-family: var(--mono); font-size: 11.5px; }
+@media (max-width: 640px) {
+  .xai-row { grid-template-columns: 1fr auto; }
+  .xai-bar-wrap { grid-column: 1 / -1; order: 3; }
+}

@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="static/css/tokens.css?v=20261203d">
-<link rel="stylesheet" href="static/css/style.css?v=20261203d">
+<link rel="stylesheet" href="static/css/tokens.css?v=20261206a">
+<link rel="stylesheet" href="static/css/style.css?v=20261206a">
 </head>
 <body>
 <header class="top" role="banner">
@@ -120,6 +120,8 @@
             <button type="button" class="btn ghost btn-xs" id="home-autofit">Auto-fit home</button>
             <button type="button" class="btn ghost btn-xs" id="away-autofit">Auto-fit away</button>
             <button type="button" class="btn ghost btn-xs" id="reset-xi-btn" title="Restore default preset lineup">Reset XI</button>
+            <button type="button" class="btn ghost btn-xs" id="suggest-sub-btn" title="Find the bench substitution that boosts win probability most">Best sub</button>
+            <button type="button" class="filter-pill sm active" id="pitch-chem-btn" aria-pressed="true" title="Show v5 starter pair synergy &amp; assist links">Chemistry</button>
             <button type="button" class="filter-pill sm" id="pitch-swap-mode-btn" aria-pressed="false">Quick swap</button>
           </div>
         </div>
@@ -131,6 +133,8 @@
             <button type="button" class="btn ghost btn-xs" id="swap-banner-cancel">Done</button>
           </div>
         </div>
+
+        <div class="sub-suggest-bar" id="sub-suggestion-bar" hidden></div>
 
         <div class="pitch" id="pitch"></div>
         <div class="benches"><div id="bench-home"></div><div id="bench-away"></div></div>
@@ -161,6 +165,7 @@
             <span>Draw</span>
             <span><b id="leg-away">England</b> win</span>
           </div>
+          <div class="whatif-delta" id="exec-delta" hidden></div>
 
           <div id="exec-ko-container"></div>
 
@@ -256,6 +261,7 @@
           <div id="analyst-radar" class="radar-wrap" aria-label="Tactical radar comparison"></div>
           <div id="analyst-metrics-bars"></div>
         </div>
+        <div id="analyst-xai-drivers" class="xai-drivers-box" hidden></div>
       </section>
 
       <div class="analytics-section-head">
@@ -593,6 +599,6 @@
 
 <div class="tok-ctx-menu" id="tok-ctx-menu" role="menu" hidden></div>
 
-<script src="static/js/app.js?v=20261203d"></script>
+<script src="static/js/app.js?v=20261206a"></script>
 </body>
 </html>
