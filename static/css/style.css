@@ -4754,3 +4754,31 @@ dialog::backdrop {
   .xai-row { grid-template-columns: 1fr auto; }
   .xai-bar-wrap { grid-column: 1 / -1; order: 3; }
 }
+
+.chem-legend {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 6px 0 4px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.chem-legend[hidden] { display: none; }
+.chem-legend .cl-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.chem-legend .cl-line {
+  display: inline-block;
+  width: 18px;
+  height: 0;
+  border-top: 2.5px solid #34d399;
+}
+.chem-legend .cl-line.assist { border-top-color: #eab308; }
+.chem-legend .cl-line.strong { border-top-color: #10b981; }
+.chem-legend .cl-line.weak {
+  border-top-color: #ef4444;
+  border-top-style: dashed;
+}

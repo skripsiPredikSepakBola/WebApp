@@ -374,6 +374,7 @@ async function init() {
       showPitchChem = !showPitchChem;
       $('pitch-chem-btn').classList.toggle('active', showPitchChem);
       $('pitch-chem-btn').setAttribute('aria-pressed', showPitchChem ? 'true' : 'false');
+      if ($('chem-legend')) $('chem-legend').hidden = !showPitchChem;
       renderPitch();
     };
   }

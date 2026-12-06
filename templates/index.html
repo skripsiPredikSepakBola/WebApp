@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="static/css/tokens.css?v=20261206a">
-<link rel="stylesheet" href="static/css/style.css?v=20261206a">
+<link rel="stylesheet" href="static/css/tokens.css?v=20261207a">
+<link rel="stylesheet" href="static/css/style.css?v=20261207a">
 </head>
 <body>
 <header class="top" role="banner">
@@ -137,6 +137,11 @@
         <div class="sub-suggest-bar" id="sub-suggestion-bar" hidden></div>
 
         <div class="pitch" id="pitch"></div>
+        <div class="chem-legend" id="chem-legend" aria-label="Pitch chemistry line legend">
+          <span class="cl-item"><i class="cl-line assist"></i>Assist link (&ge;2)</span>
+          <span class="cl-item"><i class="cl-line strong"></i>Strong synergy (&ge;+0.25 GD/g)</span>
+          <span class="cl-item"><i class="cl-line weak"></i>Weak synergy (&le;-0.25 GD/g)</span>
+        </div>
         <div class="benches"><div id="bench-home"></div><div id="bench-away"></div></div>
         <p class="hint">Drag players on desktop to swap, bench, or reorder · Right-click for quick actions · Use Quick swap on touch</p>
       </div>
@@ -599,6 +604,6 @@
 
 <div class="tok-ctx-menu" id="tok-ctx-menu" role="menu" hidden></div>
 
-<script src="static/js/app.js?v=20261206a"></script>
+<script src="static/js/app.js?v=20261207a"></script>
 </body>
 </html>
