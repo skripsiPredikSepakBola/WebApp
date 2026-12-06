@@ -595,25 +595,42 @@ function renderSyncModalBody() {
   const m3 = tm?.model_3class_metrics;
   const m3t = tm?.model_3class_tuned_metrics;
   const mb = tm?.model_binary_metrics;
-  const lastSync = s.last_sync || s.last_run || s.last_success || 'Pending initial cycle';
+  const rawSync = s.last_sync || s.last_run || s.last_success;
+  const lastSyncLabel = rawSync && /^\d{4}-\d{2}-\d{2}/.test(String(rawSync))
+    ? String(rawSync).slice(0, 16).replace('T', ' ')
+    : 'Ready (on-demand)';
   const intervalHrs = s.interval_sec ? `${Math.round(s.interval_sec / 3600)}h` : '6h';
-  const syncedMatches = s.matches_synced ?? s.last_result?.matches_upserted ?? recentData?.finished_matches?.length ?? '-';
+  const recentCount = Math.max(
+    Number(s.matches_synced || 0),
+    Number(s.last_result?.matches_upserted || 0),
+    (recentData?.finished_matches || []).length
+  );
+  const modeLabel = s.supabase_configured === false ? 'Local Cache + Bundle' : 'Supabase Live Sync';
+  const autoLabel = s.running || s.syncing ? 'Syncing now' : (s.enabled === false ? 'Manual' : `Auto ${intervalHrs}`);
+  const period = (tm?.methodology?.test_period || '2023-07 to 2026-11').replace(/\s*\(.*?\)\s*/g, '').trim();
+  const testMatches = tm?.methodology?.test_matches?.toLocaleString?.() || '30,149';
 
   body.innerHTML = `
-    <div class="sync-kv-grid num">
-      <div class="sync-kv"><span>Auto-Sync Daemon</span><b>${s.running || s.syncing ? 'Running now' : (s.enabled === false ? 'Disabled' : 'Active (' + escRaw(intervalHrs) + ')')}</b></div>
-      <div class="sync-kv"><span>Last Sync</span><b>${escRaw(String(lastSync).slice(0, 19).replace('T', ' '))}</b></div>
-      <div class="sync-kv"><span>Database Mode</span><b>${s.supabase_configured === false ? 'Local Cache + Bundle' : 'Supabase Live Sync'}</b></div>
-      <div class="sync-kv"><span>Recent Matches Tracked</span><b>${escRaw(String(syncedMatches))}</b></div>
+    <div class="sync-status-strip">
+      <span class="sync-status-badge"><span class="sync-dot ${s.running || s.syncing ? 'syncing' : ''}" aria-hidden="true"></span>${escRaw(modeLabel)}</span>
+      <span class="sync-sep">&middot;</span>
+      <span>${escRaw(autoLabel)}</span>
+      <span class="sync-sep">&middot;</span>
+      <span>Last sync: <b>${escRaw(lastSyncLabel)}</b></span>
+      <span class="sync-sep">&middot;</span>
+      <span><b>${recentCount}</b> recent matches</span>
     </div>
     ${s.last_error ? `<p class="state-banner error">Last sync warning: ${escRaw(s.last_error)}</p>` : ''}
     ${tm ? `
-      <h4 style="margin-top:6px">Model Validation (Unseen Hold-Out ${escRaw(tm.methodology?.test_period || '2023-2026')})</h4>
-      <div class="sync-kv-grid num">
-        <div class="sync-kv"><span>3-Class Accuracy</span><b>${m3?.accuracy ?? '-'}%</b></div>
-        <div class="sync-kv"><span>Tuned &tau;=0.27 Macro-F1</span><b>${m3t?.macro_f1 ?? '-'}</b></div>
-        <div class="sync-kv"><span>Log Loss</span><b>${m3?.log_loss ?? '-'}</b></div>
-        <div class="sync-kv"><span>Binary ROC-AUC</span><b>${mb?.roc_auc ?? '-'}</b></div>
+      <div class="sync-sec-head">
+        <h4>Model validation (v5 LightGBM)</h4>
+        <small>Hold-out &middot; ${escRaw(period)} &middot; ${escRaw(testMatches)} matches</small>
+      </div>
+      <div class="sync-kpi-row">
+        <div class="sync-kpi"><span>3-Class Acc</span><b class="num">${m3?.accuracy ?? '-'}%</b></div>
+        <div class="sync-kpi"><span>Tuned Macro-F1</span><b class="num">${m3t?.macro_f1 ?? '-'}</b></div>
+        <div class="sync-kpi"><span>Log Loss</span><b class="num">${m3?.log_loss ?? '-'}</b></div>
+        <div class="sync-kpi"><span>Binary ROC-AUC</span><b class="num">${mb?.roc_auc ?? '-'}</b></div>
       </div>` : '<p class="sub">Validation metrics loading...</p>'}`;
 }
 
