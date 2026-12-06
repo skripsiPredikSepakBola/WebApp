@@ -1939,10 +1939,22 @@ function renderTacticalRadar(metrics, homeName, awayName) {
 
 function updateAnalystView(d) {
   const h = esc(d.home_name), a = esc(d.away_name), sp = d.score_prediction;
-  const top = Math.max(...sp.score_grid.flat());
+  const top = Math.max(...sp.score_grid.flat(), 0.1);
 
   if ($('heat-x-title')) $('heat-x-title').innerHTML = `Away goals (&rarr;): ${a} (0 to 5)`;
   if ($('heat-y-title')) $('heat-y-title').innerHTML = `Home goals (&darr;): ${h} (0 to 5)`;
+
+  const cells = [];
+  sp.score_grid.forEach((row, i) => {
+    row.forEach((v, j) => {
+      cells.push({ ga: i, gb: j, p: Number(v), zone: i > j ? 'home' : (i < j ? 'away' : 'draw') });
+    });
+  });
+  const top3 = [...cells].sort((x, y) => y.p - x.p).slice(0, 3);
+  if ($('heat-top3')) {
+    $('heat-top3').innerHTML = `<span class="heat-top3-lbl">Most likely</span>` +
+      top3.map((c, idx) => `<button type="button" class="heat-top-chip ${c.zone}${idx === 0 ? ' is-top1 active-chip' : ''}" data-ga="${c.ga}" data-gb="${c.gb}"><b>${c.ga}&ndash;${c.gb}</b><span>${c.p.toFixed(1)}%</span></button>`).join('');
+  }
 
   let homeSum = 0, drawSum = 0, awaySum = 0;
   let heat = `<span class="ax">H\\A</span>${[0, 1, 2, 3, 4, 5].map(n => `<span class="ax ax-x">${n}</span>`).join('')}`;
@@ -1952,17 +1964,26 @@ function updateAnalystView(d) {
       else if (i < j) awaySum += v;
       else drawSum += v;
       const zoneCls = i > j ? 'cell-home' : (i < j ? 'cell-away' : 'cell-draw');
-      const heatCls = v === top ? 'heat-top1 top1' : (v >= 10 ? 'heat-high' : (v >= 4 ? 'heat-mod' : 'heat-low'));
-      return `<span data-ga="${i}" data-gb="${j}" data-p="${v}" class="${zoneCls} ${heatCls}">${Number(v).toFixed(1)}</span>`;
+      const ratio = Math.max(0, Math.min(1, v / top));
+      const alpha = v < 0.5 ? 0.03 : +(0.09 + Math.pow(ratio, 0.85) * 0.77).toFixed(2);
+      const isTop1 = top3[0] && i === top3[0].ga && j === top3[0].gb;
+      const cls = `${zoneCls}${isTop1 ? ' heat-top1 top1 active-cell' : ''}${alpha >= 0.52 ? ' is-dark' : ''}${v < 0.5 ? ' is-dim' : ''}`;
+      return `<span data-ga="${i}" data-gb="${j}" data-p="${v}" class="${cls}" style="--a:${alpha}">${Number(v).toFixed(1)}</span>`;
     }).join('');
   });
   $('analyst-heat').innerHTML = heat;
 
   if ($('heat-sums')) {
     $('heat-sums').innerHTML = `
-      <span class="heat-sum-pill home">Home win cells <b>${homeSum.toFixed(1)}%</b></span>
-      <span class="heat-sum-pill draw">Draw diagonal <b>${drawSum.toFixed(1)}%</b></span>
-      <span class="heat-sum-pill away">Away win cells <b>${awaySum.toFixed(1)}%</b></span>`;
+      <span class="heat-sum-pill home">Home <b>${homeSum.toFixed(1)}%</b></span>
+      <span class="heat-sum-pill draw">Draw <b>${drawSum.toFixed(1)}%</b></span>
+      <span class="heat-sum-pill away">Away <b>${awaySum.toFixed(1)}%</b></span>`;
+  }
+  if ($('heat-readout') && top3[0]) {
+    const c = top3[0];
+    const outcome = c.ga > c.gb ? `${h} win` : c.ga < c.gb ? `${a} win` : 'Draw';
+    const btts = c.ga > 0 && c.gb > 0 ? 'Yes' : 'No';
+    $('heat-readout').innerHTML = `<span><b>${h} ${c.ga} - ${c.gb} ${a}</b> (${outcome})</span><span>Probability: <b>${c.p.toFixed(1)}%</b> · Total Goals: <b>${c.ga + c.gb}</b> · BTTS: <b>${btts}</b></span>`;
   }
 
   const max = Math.max(...d.goalscorers.home.concat(d.goalscorers.away).map(p => p.anytime_prob), 1);
@@ -2749,19 +2770,38 @@ function wireWhatIf() {
 }
 
 function wireHeatMap() {
-  const heat = $('analyst-heat'), ro = $('heat-readout');
+  const heat = $('analyst-heat'), ro = $('heat-readout'), top3 = $('heat-top3');
   if (!heat || !ro) return;
-  const inspect = e => {
-    const cell = e.target.closest('span[data-ga]'); if (!cell || !last) return;
+  const selectCell = (ga, gb) => {
+    if (!last) return;
+    const cell = heat.querySelector(`span[data-ga="${ga}"][data-gb="${gb}"]`);
+    if (!cell) return;
     heat.querySelectorAll('.active-cell').forEach(x => x.classList.remove('active-cell'));
     cell.classList.add('active-cell');
-    const ga = +cell.dataset.ga, gb = +cell.dataset.gb, p = +cell.dataset.p;
+    if (top3) {
+      top3.querySelectorAll('.active-chip').forEach(x => x.classList.remove('active-chip'));
+      const chip = top3.querySelector(`.heat-top-chip[data-ga="${ga}"][data-gb="${gb}"]`);
+      if (chip) chip.classList.add('active-chip');
+    }
+    const p = +cell.dataset.p;
     const outcome = ga > gb ? `${esc(last.home_name)} win` : ga < gb ? `${esc(last.away_name)} win` : 'Draw';
     const btts = ga > 0 && gb > 0 ? 'Yes' : 'No';
     ro.innerHTML = `<span><b>${esc(last.home_name)} ${ga} - ${gb} ${esc(last.away_name)}</b> (${outcome})</span><span>Probability: <b>${p.toFixed(1)}%</b> · Total Goals: <b>${ga + gb}</b> · BTTS: <b>${btts}</b></span>`;
   };
-  heat.addEventListener('mouseover', inspect);
-  heat.addEventListener('click', inspect);
+  const inspectHeat = e => {
+    const cell = e.target.closest('span[data-ga]');
+    if (cell) selectCell(+cell.dataset.ga, +cell.dataset.gb);
+  };
+  heat.addEventListener('mouseover', inspectHeat);
+  heat.addEventListener('click', inspectHeat);
+  if (top3) {
+    const inspectChip = e => {
+      const chip = e.target.closest('.heat-top-chip[data-ga]');
+      if (chip) selectCell(+chip.dataset.ga, +chip.dataset.gb);
+    };
+    top3.addEventListener('mouseover', inspectChip);
+    top3.addEventListener('click', inspectChip);
+  }
 }
 
 function renderThesisTab() {

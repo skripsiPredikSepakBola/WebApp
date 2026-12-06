@@ -5189,3 +5189,100 @@ dialog::backdrop {
     order: 3;
   }
 }
+
+/* Approach A: Outcome-Tinted Continuous Poisson Score Matrix & Top-3 Strip */
+.heat-top3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 6px;
+}
+.heat-top3-lbl {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--mute);
+  margin-right: 2px;
+}
+.heat-top-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+.heat-top-chip:hover { transform: translateY(-1px); }
+.heat-top-chip.home { background: var(--home-soft); color: var(--home); border-color: rgba(184, 67, 46, 0.28); }
+.heat-top-chip.draw { background: var(--surface-raised); color: var(--ink); border-color: var(--border-strong); }
+.heat-top-chip.away { background: var(--away-soft); color: var(--away); border-color: rgba(29, 78, 137, 0.28); }
+.heat-top-chip.is-top1,
+.heat-top-chip.active-chip { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+
+.heat { gap: 5px; }
+.heat span[data-ga] {
+  min-height: 40px;
+  border-radius: 7px;
+  border: 1px solid rgba(31, 27, 22, 0.06);
+  font-weight: 500;
+  color: var(--ink);
+}
+.heat span.cell-home { background-color: rgba(184, 67, 46, var(--a, 0.08)); box-shadow: none; }
+.heat span.cell-draw { background-color: rgba(92, 83, 72, var(--a, 0.08)); border-color: rgba(92, 83, 72, 0.18); box-shadow: none; }
+.heat span.cell-away { background-color: rgba(29, 78, 137, var(--a, 0.08)); box-shadow: none; }
+.heat span.is-dim { color: var(--mute); font-weight: 400; }
+.heat span.is-dark { color: #ffffff; font-weight: 600; }
+.heat span.heat-top1,
+.heat span.top1 {
+  background-color: inherit;
+  color: inherit;
+  outline: 2px solid var(--ink);
+  outline-offset: -1px;
+  font-weight: 700;
+  z-index: 1;
+}
+.heat span.cell-home.heat-top1 { background-color: rgba(184, 67, 46, var(--a, 0.86)); color: #ffffff; }
+.heat span.cell-draw.heat-top1 { background-color: rgba(68, 61, 53, var(--a, 0.86)); color: #ffffff; }
+.heat span.cell-away.heat-top1 { background-color: rgba(29, 78, 137, var(--a, 0.86)); color: #ffffff; }
+
+.heat-footer-bar {
+  margin-top: 10px;
+  padding: 10px 12px;
+  background-color: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--r-ctrl);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.heat-footer-bar .heat-readout {
+  margin-top: 0;
+  padding: 6px 0 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  font-size: 12.5px;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+@media (max-width: 760px) {
+  .heat span[data-ga] {
+    min-height: 34px;
+    border-radius: 6px;
+    font-size: 11px;
+  }
+  .heat-top-chip {
+    font-size: 11px;
+    padding: 3px 8px;
+  }
+}

@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="static/css/tokens.css?v=20261207d">
-<link rel="stylesheet" href="static/css/style.css?v=20261207d">
+<link rel="stylesheet" href="static/css/tokens.css?v=20261207e">
+<link rel="stylesheet" href="static/css/style.css?v=20261207e">
 </head>
 <body>
 <header class="top" role="banner">
@@ -229,7 +229,8 @@
       <div class="cols">
         <section class="metric-card">
           <h2>Bivariate Poisson score matrix</h2>
-          <p class="sub">Exact scoreline probabilities (%) &mdash; lower triangle home win, diagonal draw, upper triangle away win</p>
+          <p class="sub">Exact scoreline probabilities (%) &mdash; terracotta home win, stone draw, cobalt away win</p>
+          <div class="heat-top3" id="heat-top3" aria-label="Most likely scorelines"></div>
           <div class="heat-matrix-shell">
             <div class="heat-x-axis-title" id="heat-x-title">Away goals (&rarr;): Away (0 to 5)</div>
             <div class="heat-matrix-body">
@@ -237,16 +238,10 @@
               <div class="heat" id="analyst-heat"></div>
             </div>
           </div>
-          <div class="heat-legend-footer" id="heat-legend-footer">
-            <div class="heat-swatches">
-              <span class="hl-item"><i class="hl-sw top1"></i>Most likely scoreline</span>
-              <span class="hl-item"><i class="hl-sw high"></i>High (&ge;10%)</span>
-              <span class="hl-item"><i class="hl-sw mod"></i>Moderate (4 to 9.9%)</span>
-              <span class="hl-item"><i class="hl-sw low"></i>Low (&lt;4%)</span>
-            </div>
+          <div class="heat-footer-bar">
             <div class="heat-sums" id="heat-sums"></div>
+            <div class="heat-readout" id="heat-readout">Hover or tap any scoreline to inspect exact odds</div>
           </div>
-          <div class="heat-readout" id="heat-readout">Select or hover any scoreline cell to inspect exact odds</div>
         </section>
         <section class="metric-card">
           <h2>Anytime goalscorer odds</h2>
@@ -608,6 +603,6 @@
 
 <div class="tok-ctx-menu" id="tok-ctx-menu" role="menu" hidden></div>
 
-<script src="static/js/app.js?v=20261207d"></script>
+<script src="static/js/app.js?v=20261207e"></script>
 </body>
 </html>
