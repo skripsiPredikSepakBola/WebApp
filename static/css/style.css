@@ -4506,11 +4506,6 @@ dialog::backdrop {
     overflow: auto;
   }
 
-  #sync-dlg-body {
-    flex: 1 1 auto;
-    overflow: auto;
-  }
-
   .heat-matrix-shell {
     overflow-x: hidden;
   }
@@ -5295,11 +5290,20 @@ dialog::backdrop {
 #sync-dlg[open] {
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 .sync-dlg-scroll {
   flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   padding-right: 2px;
+}
+#sync-dlg .dlg-actions {
+  flex-shrink: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  margin-top: 10px;
 }
 .sync-dlg-tabs-wrap {
   margin-top: 14px;
@@ -5372,8 +5376,76 @@ dialog::backdrop {
   font-weight: 700;
   color: var(--ink);
 }
-@media (max-width: 600px) {
-  .sync-kpi-row {
+@media (max-width: 760px) {
+  #sync-dlg,
+  #sync-dlg[open] {
+    width: 100vw;
+    max-width: 100vw;
+    margin: auto 0 0 0;
+    max-height: 88dvh;
+    border-radius: 16px 16px 0 0;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+    padding: 10px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+    overflow: hidden;
+  }
+  #sync-dlg .dlg-head {
+    margin-bottom: 10px;
+  }
+  #sync-dlg .dlg-head h3 {
+    font-size: 16px;
+  }
+  #sync-dlg .sync-status-strip {
+    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 10px;
+    padding: 10px;
+    font-size: 12px;
+    margin-bottom: 12px;
+  }
+  #sync-dlg .sync-sep {
+    display: none;
+  }
+  #sync-dlg .sync-sec-head {
+    flex-direction: column;
+    gap: 2px;
+  }
+  #sync-dlg .sync-kpi-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  #sync-dlg .sync-kpi {
+    padding: 8px 10px;
+  }
+  #sync-dlg .sync-kpi b {
+    font-size: 15px;
+  }
+  #sync-dlg #thesis-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+  #sync-dlg #thesis-tabs .tab-btn {
+    width: 100%;
+    padding: 7px 4px;
+    font-size: 11.5px;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-height: 34px;
+  }
+  #sync-dlg .recent-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 8px 0;
+    font-size: 13px;
+  }
+  #sync-dlg .dlg-actions #sync-dlg-run {
+    width: 100%;
+    min-height: 42px;
+    justify-content: center;
   }
 }
