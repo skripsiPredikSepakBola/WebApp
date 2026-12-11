@@ -315,11 +315,11 @@
     "tier_known": true
   },
   "IN1L": {
-    "n": 1645,
-    "goals": 4452.0,
+    "n": 1646,
+    "goals": 4455.0,
     "home": 718.0,
-    "avg_goals": 2.7057,
-    "home_win": 0.4379,
+    "avg_goals": 2.7059,
+    "home_win": 0.4377,
     "tier": 0.76,
     "tier_known": true
   },
@@ -387,11 +387,11 @@
     "tier_known": true
   },
   "MYS1": {
-    "n": 807,
-    "goals": 2530.0,
+    "n": 808,
+    "goals": 2532.0,
     "home": 353.0,
-    "avg_goals": 3.0487,
-    "home_win": 0.4399,
+    "avg_goals": 3.0476,
+    "home_win": 0.4395,
     "tier": 0.77,
     "tier_known": true
   },
@@ -702,11 +702,11 @@
     "tier_known": true
   },
   "VIE1": {
-    "n": 989,
-    "goals": 2484.0,
-    "home": 428.0,
-    "avg_goals": 2.5433,
-    "home_win": 0.4357,
+    "n": 991,
+    "goals": 2489.0,
+    "home": 429.0,
+    "avg_goals": 2.5432,
+    "home_win": 0.4358,
     "tier": 0.76,
     "tier_known": true
   }
