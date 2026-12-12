@@ -225,11 +225,11 @@
     "tier_known": true
   },
   "ES1": {
-    "n": 5473,
+    "n": 5474,
     "goals": 14606.0,
     "home": 2514.0,
-    "avg_goals": 2.6698,
-    "home_win": 0.459,
+    "avg_goals": 2.6694,
+    "home_win": 0.4589,
     "tier": 1.0,
     "tier_known": true
   },
@@ -261,11 +261,11 @@
     "tier_known": true
   },
   "FR1": {
-    "n": 5124,
-    "goals": 13651.0,
+    "n": 5125,
+    "goals": 13653.0,
     "home": 2263.0,
-    "avg_goals": 2.6655,
-    "home_win": 0.442,
+    "avg_goals": 2.6654,
+    "home_win": 0.4419,
     "tier": 1.0,
     "tier_known": true
   },
@@ -315,20 +315,20 @@
     "tier_known": true
   },
   "IN1L": {
-    "n": 1646,
-    "goals": 4455.0,
-    "home": 718.0,
-    "avg_goals": 2.7059,
-    "home_win": 0.4377,
+    "n": 1648,
+    "goals": 4459.0,
+    "home": 719.0,
+    "avg_goals": 2.7051,
+    "home_win": 0.4378,
     "tier": 0.76,
     "tier_known": true
   },
   "IT1": {
-    "n": 5484,
-    "goals": 14966.0,
+    "n": 5485,
+    "goals": 14971.0,
     "home": 2363.0,
-    "avg_goals": 2.728,
-    "home_win": 0.4316,
+    "avg_goals": 2.7284,
+    "home_win": 0.4315,
     "tier": 1.0,
     "tier_known": true
   },
@@ -360,11 +360,11 @@
     "tier_known": true
   },
   "L1": {
-    "n": 4392,
-    "goals": 13418.0,
+    "n": 4393,
+    "goals": 13422.0,
     "home": 1961.0,
-    "avg_goals": 3.0396,
-    "home_win": 0.4466,
+    "avg_goals": 3.0398,
+    "home_win": 0.4465,
     "tier": 1.0,
     "tier_known": true
   },
@@ -387,11 +387,11 @@
     "tier_known": true
   },
   "MYS1": {
-    "n": 808,
-    "goals": 2532.0,
-    "home": 353.0,
-    "avg_goals": 3.0476,
-    "home_win": 0.4395,
+    "n": 811,
+    "goals": 2546.0,
+    "home": 355.0,
+    "avg_goals": 3.0524,
+    "home_win": 0.4402,
     "tier": 0.77,
     "tier_known": true
   },
@@ -594,11 +594,11 @@
     "tier_known": true
   },
   "THA1": {
-    "n": 1523,
-    "goals": 4332.0,
-    "home": 706.0,
-    "avg_goals": 2.8276,
-    "home_win": 0.462,
+    "n": 1527,
+    "goals": 4345.0,
+    "home": 707.0,
+    "avg_goals": 2.8286,
+    "home_win": 0.4615,
     "tier": 0.78,
     "tier_known": true
   },
@@ -702,11 +702,11 @@
     "tier_known": true
   },
   "VIE1": {
-    "n": 991,
-    "goals": 2489.0,
-    "home": 429.0,
-    "avg_goals": 2.5432,
-    "home_win": 0.4358,
+    "n": 994,
+    "goals": 2500.0,
+    "home": 430.0,
+    "avg_goals": 2.5461,
+    "home_win": 0.4355,
     "tier": 0.76,
     "tier_known": true
   }
