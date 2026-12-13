@@ -17,6 +17,8 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Run rescaled grid & gate unit checks
         run: python -c "import test_parity_and_acceptance as t; t.test_rescaled_grid_and_gate()"
+      - name: Run property & invariant fuzz tests
+        run: python tests/test_invariants_and_properties.py
       - name: Run v5 production smoke test (bundle, endpoints, swap symmetry, SHAP)
         env:
           PITCHPULSE_USE_BUNDLE: '1'

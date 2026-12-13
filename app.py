@@ -217,14 +217,6 @@ def _ensure_models():
         import joblib
         _np_mod = np_lib
         _pd_mod = pd_lib
-        for attr, fname in (
-            ('model_advanced_3class', 'model_advanced_3class.joblib'),
-            ('model_advanced_xg', 'model_advanced_xg.joblib'),
-            ('advanced_features', 'advanced_feature_cols.joblib'),
-        ):
-            fpath = os.path.join(DATA_DIR, fname)
-            if not USE_BUNDLE or os.path.exists(fpath):
-                globals()[attr] = joblib.load(fpath)
 
         if USE_BUNDLE:
             ts_path = os.path.join(DATA_DIR, 'models', 'team_state.json')
@@ -256,9 +248,6 @@ def _ensure_models():
 
 
 def __getattr__(name):
-    if name in ('model_advanced_3class', 'model_advanced_xg', 'advanced_features'):
-        _ensure_models()
-        return globals()[name]
     if name in ('snap_dates', 'snap_rows', 'historical_presets', 'hist_presets_norm'):
         _ensure_hist()
         return globals()[name]
@@ -945,9 +934,18 @@ def cohesion_proxy(players):
     return total / pairs if pairs else 0.0
 
 
+def _to_num(val, default):
+    if val is None or isinstance(val, bool):
+        return default
+    try:
+        v = float(val)
+        return default if math.isnan(v) or math.isinf(v) else v
+    except (TypeError, ValueError):
+        return default
+
+
 def aggregate_team_advanced(starters_input, subs_input, team_name="Team", report_date=None):
     _ensure_models()
-    pd = _pd_mod
     starters = [resolve_player(p, report_date=report_date) for p in starters_input]
     starters = [p for p in starters if p is not None]
 
@@ -957,68 +955,74 @@ def aggregate_team_advanced(starters_input, subs_input, team_name="Team", report
     if not starters:
         raise ValueError(f"No valid starting players resolved for {team_name}")
 
-    df_st = pd.DataFrame(starters)
-    df_sb = pd.DataFrame(subs) if subs else pd.DataFrame()
-
-    for col, default in (('height', 182.0), ('age', 26.0), ('rating', 75.0), ('val', 0.0), ('goals_per_90', 0.0)):
-        if col not in df_st:
-            df_st[col] = default
-        else:
-            df_st[col] = pd.to_numeric(df_st[col], errors='coerce').fillna(default)
-
-    # Calculate Out-of-Position (OOP) Effective Ratings
-    effective_ratings = []
-    oop_penalties = []
-    slot_groups = []
+    n_st = len(starters)
+    eff_ratings = []
+    heights = []
+    sum_val = 0.0
+    sum_height = 0.0
+    sum_age = 0.0
+    sum_prime = 0.0
     has_outfield_in_gk = False
+    slot_groups = []
+    pos_list = []
 
-    for _, row in df_st.iterrows():
-        p_obj = row.to_dict()
+    for p_obj in starters:
+        h = _to_num(p_obj.get('height'), 182.0)
+        age = _to_num(p_obj.get('age'), 26.0)
+        val = _to_num(p_obj.get('val'), 0.0)
         slot_p = str(p_obj.get('slot_pos') or p_obj.get('role') or p_obj.get('pos', 'MID')).strip().upper()
         slot_grp = ROLE_TO_GROUP.get(slot_p, slot_p)
-        eff_r, pen = calculate_player_effective_rating(p_obj, slot_p)
-        effective_ratings.append(eff_r)
-        oop_penalties.append(pen)
+        eff_r, _ = calculate_player_effective_rating(p_obj, slot_p)
+
+        eff_ratings.append(eff_r)
+        heights.append(h)
         slot_groups.append(slot_grp)
+        pos_list.append(p_obj.get('pos'))
+        sum_val += val
+        sum_height += h
+        sum_age += age
+        prime = 1.0 - 0.018 * (abs(age - 27.0) ** 1.25)
+        if prime < 0.6:
+            prime = 0.6
+        elif prime > 1.0:
+            prime = 1.0
+        sum_prime += prime
+
         if (slot_p == 'GK' or slot_grp == 'GK') and p_obj.get('pos') != 'GK' and p_obj.get('role') != 'GK':
             has_outfield_in_gk = True
 
-    df_st['effective_rating'] = effective_ratings
-    df_st['oop_penalty'] = oop_penalties
-    df_st['slot_group'] = slot_groups
+    mean_eff = sum(eff_ratings) / n_st
+    mean_h = sum_height / n_st
 
-    stats = {}
-    stats['starter_count'] = len(df_st)
-    stats['starter_overall_mean'] = float(df_st['effective_rating'].mean())
-    stats['starter_overall_max'] = float(df_st['effective_rating'].max())
-    stats['starter_overall_min'] = float(df_st['effective_rating'].min())
-    stats['starter_market_val_sum'] = float(df_st['val'].sum())
-    stats['starter_height_mean'] = float(df_st['height'].mean())
-    stats['starter_age_mean'] = float(df_st['age'].mean())
-    stats['has_outfield_in_gk'] = has_outfield_in_gk
+    def line_metric(slot_label, values, fallback):
+        s_vals = [values[i] for i in range(n_st) if slot_groups[i] == slot_label]
+        if not s_vals:
+            s_vals = [values[i] for i in range(n_st) if pos_list[i] == slot_label]
+        return (sum(s_vals) / len(s_vals)) if s_vals else fallback
 
-    prime_scores = (1.0 - 0.018 * (df_st['age'] - 27.0).abs()**1.25).clip(0.6, 1.0)
-    stats['starter_prime_mean'] = float(prime_scores.mean())
+    stats = {
+        'starter_count': n_st,
+        'starter_overall_mean': float(mean_eff),
+        'starter_overall_max': float(max(eff_ratings)),
+        'starter_overall_min': float(min(eff_ratings)),
+        'starter_market_val_sum': float(sum_val),
+        'starter_height_mean': float(mean_h),
+        'starter_age_mean': float(sum_age / n_st),
+        'has_outfield_in_gk': has_outfield_in_gk,
+        'starter_prime_mean': float(sum_prime / n_st),
+        'overall_mean_GK': float(line_metric('GK', eff_ratings, mean_eff)),
+        'overall_mean_DEF': float(line_metric('DEF', eff_ratings, mean_eff)),
+        'overall_mean_MID': float(line_metric('MID', eff_ratings, mean_eff)),
+        'overall_mean_ATT': float(line_metric('ATT', eff_ratings, mean_eff)),
+        'height_mean_DEF': float(line_metric('DEF', heights, mean_h)),
+        'height_mean_ATT': float(line_metric('ATT', heights, mean_h)),
+    }
 
-    def line_metric(slot_label, col, fallback):
-        sub = df_st[df_st['slot_group'] == slot_label]
-        if len(sub) == 0:
-            sub = df_st[df_st['pos'] == slot_label]
-        return float(sub[col].mean()) if len(sub) > 0 else fallback
-
-    stats['overall_mean_GK'] = line_metric('GK', 'effective_rating', stats['starter_overall_mean'])
-    stats['overall_mean_DEF'] = line_metric('DEF', 'effective_rating', stats['starter_overall_mean'])
-    stats['overall_mean_MID'] = line_metric('MID', 'effective_rating', stats['starter_overall_mean'])
-    stats['overall_mean_ATT'] = line_metric('ATT', 'effective_rating', stats['starter_overall_mean'])
-
-    stats['height_mean_DEF'] = line_metric('DEF', 'height', stats['starter_height_mean'])
-    stats['height_mean_ATT'] = line_metric('ATT', 'height', stats['starter_height_mean'])
-
-    if len(df_sb) > 0:
-        sb_ratings = pd.to_numeric(df_sb.get('rating', 75.0), errors='coerce').fillna(75.0)
-        stats['sub_count'] = len(df_sb)
-        stats['sub_overall_mean'] = float(sb_ratings.mean())
-        stats['sub_overall_max'] = float(sb_ratings.max())
+    if subs:
+        sb_ratings = [_to_num(p.get('rating'), 75.0) for p in subs]
+        stats['sub_count'] = len(sb_ratings)
+        stats['sub_overall_mean'] = float(sum(sb_ratings) / len(sb_ratings))
+        stats['sub_overall_max'] = float(max(sb_ratings))
     else:
         stats['sub_count'] = 0
         stats['sub_overall_mean'] = stats['starter_overall_mean'] - 5.0
@@ -1797,49 +1801,6 @@ def _predict_with_bundle(bundle, f_ab, f_ba, stats_a, stats_b):
     return p_a_win, p_draw, p_b_win, xg_a, xg_b, grid, xai_drivers
 
 
-def build_legacy_feature_pair(stats_a, stats_b, st_a, st_b, form_pts_a=1.8, form_pts_b=1.8,
-                              form_gd_a=0.5, form_gd_b=0.5, league_tier_factor=0.95):
-    """Build forward and mirrored 16-feature dicts for the legacy model."""
-    _, np = _pd_mod, _np_mod
-    features_ab = {
-        'diff_overall_mean': stats_a['starter_overall_mean'] - stats_b['starter_overall_mean'],
-        'diff_overall_max': stats_a['starter_overall_max'] - stats_b['starter_overall_max'],
-        'diff_overall_min': stats_a['starter_overall_min'] - stats_b['starter_overall_min'],
-        'diff_attack_vs_defense': stats_a['overall_mean_ATT'] - stats_b['overall_mean_DEF'],
-        'diff_defense_vs_attack': stats_a['overall_mean_DEF'] - stats_b['overall_mean_ATT'],
-        'diff_midfield': stats_a['overall_mean_MID'] - stats_b['overall_mean_MID'],
-        'diff_sub_mean': stats_a['sub_overall_mean'] - stats_b['sub_overall_mean'],
-        'diff_depth_gap': stats_a['depth_gap'] - stats_b['depth_gap'],
-        'diff_market_val_log': np.log1p(stats_a['starter_market_val_sum']) - np.log1p(stats_b['starter_market_val_sum']),
-        'diff_form_pts_5': form_pts_a - form_pts_b,
-        'diff_form_gd_5': form_gd_a - form_gd_b,
-        'diff_aerial_att_vs_def': stats_a['height_mean_ATT'] - stats_b['height_mean_DEF'],
-        'diff_aerial_def_vs_att': stats_a['height_mean_DEF'] - stats_b['height_mean_ATT'],
-        'diff_prime_score': stats_a['starter_prime_mean'] - stats_b['starter_prime_mean'],
-        'diff_cohesion': cohesion_proxy(st_a) - cohesion_proxy(st_b),
-        'league_tier_factor': float(league_tier_factor),
-    }
-    features_ba = {
-        'diff_overall_mean': -features_ab['diff_overall_mean'],
-        'diff_overall_max': -features_ab['diff_overall_max'],
-        'diff_overall_min': -features_ab['diff_overall_min'],
-        'diff_attack_vs_defense': -features_ab['diff_defense_vs_attack'],
-        'diff_defense_vs_attack': -features_ab['diff_attack_vs_defense'],
-        'diff_midfield': -features_ab['diff_midfield'],
-        'diff_sub_mean': -features_ab['diff_sub_mean'],
-        'diff_depth_gap': -features_ab['diff_depth_gap'],
-        'diff_market_val_log': -features_ab['diff_market_val_log'],
-        'diff_form_pts_5': -features_ab['diff_form_pts_5'],
-        'diff_form_gd_5': -features_ab['diff_form_gd_5'],
-        'diff_aerial_att_vs_def': -features_ab['diff_aerial_def_vs_att'],
-        'diff_aerial_def_vs_att': -features_ab['diff_aerial_att_vs_def'],
-        'diff_prime_score': -features_ab['diff_prime_score'],
-        'diff_cohesion': -features_ab['diff_cohesion'],
-        'league_tier_factor': features_ab['league_tier_factor'],
-    }
-    return features_ab, features_ba
-
-
 @app.route('/api/predict', methods=['POST'])
 def predict():
     try:
@@ -1871,104 +1832,32 @@ def predict():
         xai_drivers = []
         pitch_links = {'home': [], 'away': []}
         f_ab = None
-        if USE_BUNDLE and MODEL_BUNDLE is not None:
-            f_ab, f_ba, ctx = build_bundle_feature_pair(team_a_name, team_b_name, st_a, st_b, stats_a, stats_b, data)
-            p_a_win, p_draw, p_b_win, xg_a, xg_b, grid, xai_drivers = _predict_with_bundle(MODEL_BUNDLE, f_ab, f_ba, stats_a, stats_b)
-            if MODEL_BUNDLE.get('version') == 'v5_player_combo' or len(MODEL_BUNDLE.get('feats', [])) == 55:
-                combo = _get_v5_combo_state()
-                pitch_links = {
-                    'home': _extract_pitch_links(st_a, combo),
-                    'away': _extract_pitch_links(st_b, combo),
-                }
-            score_matrix = [{
-                'score': f"{i} - {j}",
-                'team_a_goals': i,
-                'team_b_goals': j,
-                'prob': round(float(grid[i, j]) * 100, 1),
-            } for i in range(6) for j in range(6)]
-            score_matrix.sort(key=lambda x: x['prob'], reverse=True)
-            top_score = score_matrix[0]
-            score_grid = [[0.0] * 6 for _ in range(6)]
-            for sc in score_matrix:
-                score_grid[sc['team_a_goals']][sc['team_b_goals']] = sc['prob']
-            scorers_a = compute_player_scorers(st_a, xg_a)
-            scorers_b = compute_player_scorers(st_b, xg_b)
-            over25 = round(float(sum(grid[i, j] for i in range(11) for j in range(11) if i + j > 2)) * 100, 1)
-            if ctx['elo_missing']:
-                confidence_cap = 'Low'
-        else:
-            features_ab, features_ba = build_legacy_feature_pair(
-                stats_a, stats_b, st_a, st_b,
-                form_pts_a=form_pts_a, form_pts_b=form_pts_b,
-                form_gd_a=form_gd_a, form_gd_b=form_gd_b,
-                league_tier_factor=float(data.get('league_tier_factor', 0.95)),
-            )
-            X_ab = pd.DataFrame([features_ab])[advanced_features]
-            X_ba = pd.DataFrame([features_ba])[advanced_features]
-
-            # 1. 3-Class Probabilities
-            prob_ab = model_advanced_3class.predict_proba(X_ab)[0]
-            prob_ba = model_advanced_3class.predict_proba(X_ba)[0]
-
-            p_a_win = float((prob_ab[2] + prob_ba[0]) / 2.0)
-            p_b_win = float((prob_ab[0] + prob_ba[2]) / 2.0)
-            p_draw = float((prob_ab[1] + prob_ba[1]) / 2.0)
-
-            # 2. Expected Goals (xG) with Absolute Offensive Firepower Scaling
-            xg_base_a = max(0.4, float(model_advanced_xg.predict(X_ab)[0]))
-            xg_base_b = max(0.4, float(model_advanced_xg.predict(X_ba)[0]))
-
-            # Absolute offensive scaling & defensive resistance
-            att_g90_a = float(pd.to_numeric(pd.DataFrame(st_a).get('goals_per_90', pd.Series([0.0])), errors='coerce').fillna(0.0).nlargest(3).sum()) if st_a else 0.8
-            att_g90_b = float(pd.to_numeric(pd.DataFrame(st_b).get('goals_per_90', pd.Series([0.0])), errors='coerce').fillna(0.0).nlargest(3).sum()) if st_b else 0.8
-
-            att_mult_a = ((stats_a['overall_mean_ATT'] / 78.0) ** 1.25) * (1.0 + (att_g90_a - 0.7) / 3.2)
-            att_mult_b = ((stats_b['overall_mean_ATT'] / 78.0) ** 1.25) * (1.0 + (att_g90_b - 0.7) / 3.2)
-
-            def_supp_a = (stats_a['overall_mean_DEF'] / 78.0) ** 0.5
-            def_supp_b = (stats_b['overall_mean_DEF'] / 78.0) ** 0.5
-
-            form_boost_a = 0.88 + 0.12 * (form_pts_a / 2.0)
-            form_boost_b = 0.88 + 0.12 * (form_pts_b / 2.0)
-
-            xg_a = max(0.3, xg_base_a * (att_mult_a / def_supp_b) * form_boost_a)
-            xg_b = max(0.3, xg_base_b * (att_mult_b / def_supp_a) * form_boost_b)
-
-            # If Squad A has an outfield player in goal (e.g. Messi as GK), Opponent xG doubles!
-            if stats_a['has_outfield_in_gk']:
-                xg_b = xg_b * 2.2 + 1.2
-                p_b_win = min(0.92, p_b_win * 1.8 + 0.35)
-                p_a_win = max(0.04, p_a_win * 0.25)
-                p_draw = max(0.04, 1.0 - p_a_win - p_b_win)
-
-            if stats_b['has_outfield_in_gk']:
-                xg_a = xg_a * 2.2 + 1.2
-                p_a_win = min(0.92, p_a_win * 1.8 + 0.35)
-                p_b_win = max(0.04, p_b_win * 0.25)
-                p_draw = max(0.04, 1.0 - p_a_win - p_b_win)
-
-            # Generate Bivariate Poisson Exact Score Matrix
-            score_matrix = []
-            for ga in range(6):
-                for gb in range(6):
-                    p_ga = (math.pow(xg_a, ga) * math.exp(-xg_a)) / math.factorial(ga)
-                    p_gb = (math.pow(xg_b, gb) * math.exp(-xg_b)) / math.factorial(gb)
-                    prob = p_ga * p_gb
-                    score_matrix.append({
-                        'score': f"{ga} - {gb}",
-                        'team_a_goals': ga,
-                        'team_b_goals': gb,
-                        'prob': round(prob * 100, 1)
-                    })
-
-            score_matrix.sort(key=lambda x: x['prob'], reverse=True)
-            top_score = score_matrix[0]
-            score_grid = [[0.0] * 6 for _ in range(6)]
-            for sc in score_matrix: score_grid[sc['team_a_goals']][sc['team_b_goals']] = sc['prob']
-
-            scorers_a = compute_player_scorers(st_a, xg_a)
-            scorers_b = compute_player_scorers(st_b, xg_b)
-            over25 = round(sum(s['prob'] for s in score_matrix if s['team_a_goals'] + s['team_b_goals'] > 2), 1)
+        if not USE_BUNDLE or MODEL_BUNDLE is None:
+            raise RuntimeError("v5 model bundle is not loaded")
+        f_ab, f_ba, ctx = build_bundle_feature_pair(team_a_name, team_b_name, st_a, st_b, stats_a, stats_b, data)
+        p_a_win, p_draw, p_b_win, xg_a, xg_b, grid, xai_drivers = _predict_with_bundle(MODEL_BUNDLE, f_ab, f_ba, stats_a, stats_b)
+        if MODEL_BUNDLE.get('version') == 'v5_player_combo' or len(MODEL_BUNDLE.get('feats', [])) == 55:
+            combo = _get_v5_combo_state()
+            pitch_links = {
+                'home': _extract_pitch_links(st_a, combo),
+                'away': _extract_pitch_links(st_b, combo),
+            }
+        score_matrix = [{
+            'score': f"{i} - {j}",
+            'team_a_goals': i,
+            'team_b_goals': j,
+            'prob': round(float(grid[i, j]) * 100, 1),
+        } for i in range(6) for j in range(6)]
+        score_matrix.sort(key=lambda x: x['prob'], reverse=True)
+        top_score = score_matrix[0]
+        score_grid = [[0.0] * 6 for _ in range(6)]
+        for sc in score_matrix:
+            score_grid[sc['team_a_goals']][sc['team_b_goals']] = sc['prob']
+        scorers_a = compute_player_scorers(st_a, xg_a)
+        scorers_b = compute_player_scorers(st_b, xg_b)
+        over25 = round(float(sum(grid[i, j] for i in range(11) for j in range(11) if i + j > 2)) * 100, 1)
+        if ctx['elo_missing']:
+            confidence_cap = 'Low'
 
         metrics = [(l, x, y) for l, x, y in [
             ('Starting XI quality (effective)', stats_a['starter_overall_mean'], stats_b['starter_overall_mean']),
@@ -2074,10 +1963,14 @@ def predict():
         if stats_a['has_outfield_in_gk'] or stats_b['has_outfield_in_gk']:
             points.append("Caution: an outfield player is in goal; result is dominated by this.")
 
-        try:
-            log_prediction(team_a_name, team_b_name, pa, pdr, pb, round(xg_a, 2), round(xg_b, 2), top_score['score'], active_verdict)
-        except Exception:
-            pass
+        if os.environ.get('PITCHPULSE_DISABLE_SYNC_LOG') != '1':
+            _log_args = (team_a_name, team_b_name, pa, pdr, pb, round(xg_a, 2), round(xg_b, 2), top_score['score'], active_verdict)
+            def _bg_log(args=_log_args):
+                try:
+                    log_prediction(*args)
+                except Exception:
+                    pass
+            threading.Thread(target=_bg_log, daemon=True).start()
 
         return jsonify({
             'status': 'success', 'home_name': team_a_name, 'away_name': team_b_name,

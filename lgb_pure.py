@@ -10,6 +10,57 @@ class PureLGBMClassifier:
         self.trees = trees
         self.num_class = int(num_class)
         self.n_features = int(n_features)
+        self._packed = None
+
+    def _ensure_packed(self):
+        packed = getattr(self, "_packed", None)
+        if packed is not None:
+            return packed
+        n_trees = len(self.trees)
+        max_nodes = max(len(t[0]) for t in self.trees)
+        p_feat = np.full((n_trees, max_nodes), 0, dtype=np.int16)
+        p_thresh = np.zeros((n_trees, max_nodes), dtype=np.float64)
+        p_left = np.zeros((n_trees, max_nodes), dtype=np.int16)
+        p_right = np.zeros((n_trees, max_nodes), dtype=np.int16)
+        p_val = np.zeros((n_trees, max_nodes), dtype=np.float64)
+        p_is_leaf = np.ones((n_trees, max_nodes), dtype=bool)
+        p_def_left = np.ones((n_trees, max_nodes), dtype=bool)
+        p_class = (np.arange(n_trees, dtype=np.int32) % self.num_class)
+
+        max_depth = 0
+        for ti, (feat, thresh, left, right, val, is_leaf, default_left) in enumerate(self.trees):
+            m = len(feat)
+            p_feat[ti, :m] = np.where(is_leaf, 0, feat)
+            p_thresh[ti, :m] = thresh
+            p_left[ti, :m] = np.where(is_leaf, 0, left)
+            p_right[ti, :m] = np.where(is_leaf, 0, right)
+            p_val[ti, :m] = val
+            p_is_leaf[ti, :m] = is_leaf
+            p_def_left[ti, :m] = default_left
+            # Compute tree depth once
+            stack = [(0, 0)]
+            while stack:
+                ni, d = stack.pop()
+                if d > max_depth:
+                    max_depth = d
+                if not is_leaf[ni]:
+                    stack.append((int(left[ni]), d + 1))
+                    stack.append((int(right[ni]), d + 1))
+
+        packed = (
+            np.arange(n_trees, dtype=np.int32),
+            p_feat,
+            p_thresh,
+            p_left,
+            p_right,
+            p_val,
+            p_is_leaf,
+            p_def_left,
+            p_class,
+            max_depth,
+        )
+        self._packed = packed
+        return packed
 
     @classmethod
     def from_lgbm(cls, clf):
@@ -64,33 +115,42 @@ class PureLGBMClassifier:
             arr = arr.reshape(1, -1)
         n = arr.shape[0]
         k = self.num_class
+        t_idx, p_feat, p_thresh, p_left, p_right, p_val, p_is_leaf, p_def_left, p_class, max_depth = self._ensure_packed()
+        n_trees = len(t_idx)
+
+        if n == 1:
+            row = arr[0]
+            nodes = np.zeros(n_trees, dtype=np.int32)
+            for _ in range(max_depth):
+                leaf = p_is_leaf[t_idx, nodes]
+                if leaf.all():
+                    break
+                f = p_feat[t_idx, nodes]
+                v = row[f]
+                is_nan = np.isnan(v)
+                go_left = np.where(is_nan, p_def_left[t_idx, nodes], v <= p_thresh[t_idx, nodes])
+                nxt = np.where(go_left, p_left[t_idx, nodes], p_right[t_idx, nodes])
+                nodes = np.where(leaf, nodes, nxt)
+            leaf_vals = p_val[t_idx, nodes]
+            return np.bincount(p_class, weights=leaf_vals, minlength=k).reshape(1, k)
+
+        # Vectorized across all rows and all trees simultaneously
+        nodes = np.zeros((n, n_trees), dtype=np.int32)
+        t_grid = np.broadcast_to(t_idx, (n, n_trees))
+        for _ in range(max_depth):
+            leaf = p_is_leaf[t_grid, nodes]
+            if leaf.all():
+                break
+            f = p_feat[t_grid, nodes]
+            v = np.take_along_axis(arr, f, axis=1)
+            is_nan = np.isnan(v)
+            go_left = np.where(is_nan, p_def_left[t_grid, nodes], v <= p_thresh[t_grid, nodes])
+            nxt = np.where(go_left, p_left[t_grid, nodes], p_right[t_grid, nodes])
+            nodes = np.where(leaf, nodes, nxt)
+        leaf_vals = p_val[t_grid, nodes]
         scores = np.zeros((n, k), dtype=np.float64)
-        for t_idx, (feat, thresh, left, right, val, is_leaf, default_left) in enumerate(self.trees):
-            c = t_idx % k
-            if n == 1:
-                idx = 0
-                row = arr[0]
-                while not is_leaf[idx]:
-                    v = row[feat[idx]]
-                    if np.isnan(v):
-                        idx = left[idx] if default_left[idx] else right[idx]
-                    elif v <= thresh[idx]:
-                        idx = left[idx]
-                    else:
-                        idx = right[idx]
-                scores[0, c] += val[idx]
-            else:
-                idx = np.zeros(n, dtype=np.int32)
-                active = ~is_leaf[idx]
-                while active.any():
-                    cur = idx[active]
-                    f = feat[cur]
-                    v = arr[active, f]
-                    is_nan = np.isnan(v)
-                    go_left = np.where(is_nan, default_left[cur], v <= thresh[cur])
-                    idx[active] = np.where(go_left, left[cur], right[cur])
-                    active = ~is_leaf[idx]
-                scores[:, c] += val[idx]
+        for c in range(k):
+            scores[:, c] = leaf_vals[:, c::k].sum(axis=1)
         return scores
 
     def predict_proba(self, X):
@@ -107,22 +167,28 @@ class PureLGBMClassifier:
         n = arr.shape[0]
         k = self.num_class
         nf = self.n_features
+        t_idx, p_feat, p_thresh, p_left, p_right, p_val, p_is_leaf, p_def_left, p_class, max_depth = self._ensure_packed()
+        n_trees = len(t_idx)
         out = np.zeros((n, k, nf + 1), dtype=np.float64)
+        root_vals = p_val[:, 0]
+        for c in range(k):
+            out[:, c, nf] = root_vals[c::k].sum()
+
         for r_i in range(n):
             row = arr[r_i]
-            for t_idx, (feat, thresh, left, right, val, is_leaf, default_left) in enumerate(self.trees):
-                c = t_idx % k
-                idx = 0
-                out[r_i, c, nf] += val[0]
-                while not is_leaf[idx]:
-                    f = feat[idx]
-                    v = row[f]
-                    if np.isnan(v):
-                        nxt = left[idx] if default_left[idx] else right[idx]
-                    elif v <= thresh[idx]:
-                        nxt = left[idx]
-                    else:
-                        nxt = right[idx]
-                    out[r_i, c, f] += val[nxt] - val[idx]
-                    idx = nxt
+            nodes = np.zeros(n_trees, dtype=np.int32)
+            for _ in range(max_depth):
+                active = ~p_is_leaf[t_idx, nodes]
+                if not active.any():
+                    break
+                at = t_idx[active]
+                an = nodes[active]
+                f = p_feat[at, an]
+                v = row[f]
+                is_nan = np.isnan(v)
+                go_left = np.where(is_nan, p_def_left[at, an], v <= p_thresh[at, an])
+                nxt = np.where(go_left, p_left[at, an], p_right[at, an])
+                delta = p_val[at, nxt] - p_val[at, an]
+                np.add.at(out[r_i], (p_class[at], f), delta)
+                nodes[active] = nxt
         return out
