@@ -14,10 +14,10 @@ Designed for both production sports analytics and rigorous academic thesis (*skr
   - **Defense (`DEF`)**: `LB` (Left-Back), `CB` (Centre-Back), `RB` (Right-Back)
   - **Midfield (`MID`)**: `CDM` (Defensive Midfield), `CM` (Central Midfield), `CAM` (Attacking Midfield), `LM` (Left Midfield), `RM` (Right Midfield)
   - **Attack (`ATT`)**: `LW` (Left Winger), `RW` (Right Winger), `CF` (Second Striker / Centre-Forward), `ST` (Striker)
-- **8 Supported Tactical Formations & Auto-Rearrangement**: `4-3-3`, `4-2-3-1`, `4-4-2`, `3-5-2`, `3-4-3`, `5-3-2`, `5-4-1`, `4-1-4-1`. Changing formation automatically runs `rearrangeLineupForFormation` (`fitScore`), pooling all starters and substitutes to compute the highest-rated, line-aligned Starting XI and bench.
+- **14 Supported Tactical Formations & Auto-Rearrangement**: `4-3-3`, `4-3-3 (Attack)`, `4-2-3-1` (`CM`+`CM` double pivot), `4-2-3-1 (Holding)` (`CDM`+`CDM`), `4-4-2`, `4-4-2 (Diamond)`, `4-3-1-2`, `4-3-2-1`, `3-5-2`, `3-4-3`, `3-4-2-1`, `5-3-2`, `5-4-1`, `4-1-4-1`. Changing formation automatically runs `rearrangeLineupForFormation` (`fitScore`), pooling all starters and substitutes to compute the highest-rated, line-aligned Starting XI and bench.
 - **Bronze / Silver / Gold Player Rating Tiers**: Pitch cards and player avatars render **Bronze (`< 72`)**, **Silver (`72–82.9`)**, and **Gold (`>= 83`)** metallic frames with face-centered portrait framing (`object-position: 50% 16%`).
 - **Gameplay-Stats Player Ratings (`[52.0, 97.0]`)**: Computed in `build_gameplay_ratings.py` from real Transfermarkt match appearances (`appearances.csv` + `games.csv`) using position-specific weighted metrics (goals/90, assists/90, goals conceded/90, clean-sheet rate, competition-weighted minutes, win contribution, cards/90 penalty, Bayesian shrinkage, and `0.52 ** (2025 - season)` recency decay for active players).
-- **Granular Effective Rating & OOP Penalty Matrix**: Deploying a player outside their natural role applies a calibrated rating deduction before team aggregation ($R_{\text{eff}} = \max(35.0, R_{\text{base}} - \text{Penalty})$), ranging from `-1` (`ST <-> CF`) and `-2` (`LW <-> RW`, `CAM <-> CM`, `CM <-> CDM`) to `-18` (`DEF <-> ATT`) and `-40` / `-45` (`GK <-> Outfield`).
+- **Data-Driven Multi-Position (`alt_roles`) & OOP Penalty Matrix**: Secondary starting roles (`alt_roles`) are derived for `19,659` versatile players (`27.6%`) directly from `1.99M` historical starting lineups in `game_lineups.csv` (`0` penalty in verified secondary roles). For any player outside their verified roles (including newly synced players without lineup history), `GRANULAR_OOP_PENALTY` applies a calibrated deduction before team aggregation ($R_{\text{eff}} = \max(35.0, R_{\text{base}} - \text{Penalty})$), ranging from `-1` (`ST <-> CF`) and `-2` (`LW <-> RW`, `CAM <-> CM`, `CM <-> CDM`) to `-18` (`DEF <-> ATT`) and `-40` / `-45` (`GK <-> Outfield`).
 
 ### 2. Active Squads vs. Legends & Former Icons Split
 - **Strict Temporal Roster Hygiene**: Separates active 2025/2026 players (`last_season >= 2025`, `is_former: false`) from retired and former club icons (`last_season <= 2024` or inactive club status, `is_former: true`).
@@ -290,33 +290,31 @@ web_app_new_v2/
 ├── prospective_replay.py           # Pre-registered prospective replay evaluator (legacy arm vs v3 bundle)
 ├── sync_matches.py                 # Transfermarkt (tmapi-alpha), API-Football, football-data.org & Calendar sync
 ├── retrain.py                      # Chronological retraining pipeline using ID-mapped base state & gate
-├── build_startup_cache.py          # Builder for startup_cache.joblib (players, 13 roles, Legends split, snapshots)
-├── vercel.json                     # Vercel Flask service configuration (skips reports/ commits)
-├── .vercelignore                   # Excludes large raw CSVs & duplicate JSONs from Vercel bundle
-├── apply_supabase_schema.py        # Supabase schema verifier & DDL helper
-├── schema.sql                      # PostgreSQL / Supabase table definitions (5 tables)
-├── academic_report_data.json       # Ground-truth evaluation metrics for thesis defense & /api/thesis-metrics
-├── model_advanced_3class.joblib    # Legacy HistGradientBoostingClassifier (16 features)
-├── model_advanced_xg.joblib        # Legacy HistGradientBoostingRegressor (xG)
-├── advanced_feature_cols.joblib    # Ordered list of the 16 pre-kickoff legacy features
+├── lgb_pure.py                       # Vectorized pure-NumPy LightGBM evaluator (zero libgomp.so.1, ~13.2ms /api/predict)
+├── build_startup_cache.py          # Builder for startup_cache.joblib (players, 13 roles, alt_roles, Legends split, snapshots)
+├── vercel.json                       # Vercel Flask service configuration (skips reports/ and .github/ commits)
+├── .vercelignore                     # Excludes large raw CSVs & duplicate JSONs from Vercel bundle
+├── apply_supabase_schema.py          # Supabase schema verifier & DDL helper
+├── schema.sql                        # PostgreSQL / Supabase table definitions (5 tables)
+├── academic_report_data.json         # Ground-truth evaluation metrics for thesis defense & /api/thesis-metrics
 ├── models/
-│   ├── model_bundle.joblib         # Frozen v3 candidate bundle (G6+tier 25 features, StrongReg, Dixon-Coles)
-│   ├── model_meta.json             # v3 metadata, walk-forward stats, 7 freeze SHA-256 hashes & limitations
+│   ├── model_bundle.joblib         # Production v5_player_combo bundle (0.49 MB: PureLGBMClassifier 55f + Poisson HGB + Dixon-Coles)
+│   ├── v5_combo_state.zlib         # Compressed v5 player-pair & player on-pitch synergy state (9.42 MB)
+│   ├── model_meta.json             # v5 metadata, walk-forward/hold-out stats & training hyperparameters
 │   ├── base_state_2026-11-12.json  # Immutable pre-cutoff Elo/last10/league snapshot & ID maps
 │   ├── team_state.json             # Current Transfermarkt ID-keyed team Elo, gf10/ga10 & last_date
 │   └── league_state.json           # Current competition ID-keyed avg_goals, home_win & tier
 ├── data/
 │   └── history_features.parquet    # 74,483 matches (148,966 forward+mirrored rows) with continuous v3 Elo
-├── startup_cache.joblib            # Binary startup cache (~0.2s–0.7s cold boot)
+├── startup_cache.joblib            # Binary startup cache (~0.24s–0.7s cold boot, 71,161 players + alt_roles)
 ├── explorer_bundle.joblib          # Precomputed leagues, standings, clubs, countries & player career logs
 ├── players_lite.json               # Local fallback player catalog (71,161 players with gameplay ratings)
 ├── preset_lineups.json             # Active club/national presets + All-Time Legends & Icons lineups
 ├── preset_categories.json          # Categorized preset index
 ├── historical_presets.json         # Monthly historical club & national team lineups (2020-01 to 2026-11)
-├── test_parity_and_acceptance.py   # Parity, 200-match history & CI equivalence, 7 freeze hashes, gate & grid suite
+├── test_parity_and_acceptance.py   # Parity, 200-match history & CI equivalence, gate & grid suite
 ├── tests/
-│   ├── test_golden_legacy.py       # 50-payload full-JSON golden test pinning USE_BUNDLE=False to main@7d67674
-│   ├── golden_legacy_50.json       # Committed 50-payload golden fixture
+│   ├── test_invariants_and_properties.py # 86+-matchup property & invariant fuzz test suite wired into CI
 │   └── equivalence_200.json        # Committed 2026-10-01 cutoff + 210-match CI equivalence fixture
 ├── reports/                        # Walk-forward CSVs, Elo diagnostic, mapper validation, test logs & weekly replays
 ├── requirements.txt                # Python 3.11 pinned dependencies (pandas 2.3.3, numpy 1.26.4, sklearn 1.6.1, pyarrow 21.0.0)
