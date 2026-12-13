@@ -203,6 +203,21 @@ def test_outfield_in_gk_and_adversarial_inputs(client, p_map):
         print(f"  Edge OK [{label}]: {d['probabilities']}")
 
 
+    # 11. Multi-position alt_roles + new/unseen player fallback
+    multi = [p for p in m.players_lite if p.get("alt_roles")]
+    assert len(multi) > 10000, f"Expected >10k multi-position players, got {len(multi)}"
+    sample_p = multi[0]
+    for alt_r in sample_p["alt_roles"]:
+        eff_r, pen = m.calculate_player_effective_rating(sample_p, alt_r)
+        assert pen == 0 and eff_r == float(sample_p["rating"]), (sample_p["name"], alt_r, eff_r, pen)
+
+    new_player = {"id": 999999999, "name": "Synthetic Rookie", "pos": "MID", "role": "CM", "rating": 80}
+    eff_adj, pen_adj = m.calculate_player_effective_rating(new_player, "CDM")
+    assert pen_adj == 2 and eff_adj == 78.0, (eff_adj, pen_adj)
+    eff_gk, pen_gk = m.calculate_player_effective_rating({"pos": "ATT", "role": "ST", "rating": 80}, "GK")
+    assert pen_gk >= 40 and eff_gk < 45.0, (eff_gk, pen_gk)
+
+
 def _build_side_pair(p_map, h, a):
     h_st, _ = _build_side(p_map, h)
     a_st, _ = _build_side(p_map, a)

@@ -145,6 +145,35 @@ def _load_pair_synergy():
     return {k: min(v, 255) for k, v in counts.items() if v >= 2}
 
 
+def _load_player_alt_roles():
+    """Derive secondary starting roles per player_id from historical game_lineups.csv."""
+    from collections import defaultdict
+    lu_path = os.path.join(TM_DIR, 'game_lineups.csv')
+    if not os.path.exists(lu_path):
+        return {}
+    df = pd.read_csv(lu_path, usecols=['player_id', 'type', 'position'])
+    df = df[df['type'] == 'starting_lineup'].dropna(subset=['player_id', 'position'])
+    df['player_id'] = pd.to_numeric(df['player_id'], errors='coerce')
+    df = df.dropna(subset=['player_id'])
+    df['role'] = df['position'].astype(str).str.strip().map(SUB_POS_TO_ROLE)
+    df = df.dropna(subset=['role'])
+
+    role_counts = defaultdict(Counter)
+    for pid_raw, role in zip(df['player_id'].to_numpy(dtype=np.int64), df['role']):
+        role_counts[int(pid_raw)][role] += 1
+
+    alt_roles = {}
+    for pid, cnts in role_counts.items():
+        total = sum(cnts.values())
+        kept = [
+            r for r, c in cnts.most_common()
+            if c >= 5 or (total >= 4 and c >= 2 and (c / total) >= 0.20)
+        ]
+        if kept:
+            alt_roles[pid] = kept
+    return alt_roles
+
+
 def _load_snapshots():
     s_dates, s_rows = {}, {}
     snap_path = os.path.join(BASE_DIR, 'player_monthly_snapshots.csv')
@@ -259,6 +288,7 @@ def build_cache():
         if cid is not None and cname:
             club_norm_to_info.setdefault(normalize_text(cname), (cid, cname))
 
+    player_alt_roles = _load_player_alt_roles()
     players_lite = []
     for raw_p in raw_players:
         p = _clean_native(raw_p)
@@ -277,6 +307,9 @@ def build_cache():
             p[sys.intern('role')] = sys.intern(SUB_POS_TO_ROLE.get(sub_pos) or POS_FALLBACK.get(pos_4, 'CM'))
         else:
             p[sys.intern('role')] = sys.intern(str(p['role']))
+        alts = [sys.intern(r) for r in player_alt_roles.get(pid, ()) if r != p['role']]
+        if alts:
+            p[sys.intern('alt_roles')] = alts
 
         ls = _clean_int(p.get('last_season'))
         if ls is None:

@@ -882,7 +882,8 @@ def calculate_player_effective_rating(p, slot_pos):
             or SUB_POS_TO_ROLE.get(p.get('sub_pos', ''))
             or POS_FALLBACK.get(native_group, 'CM')
         ).upper()
-        if native_role == slot_pos:
+        alt_roles = p.get('alt_roles') or ()
+        if native_role == slot_pos or slot_pos in alt_roles:
             penalty = 0
         elif (native_role, slot_pos) in GRANULAR_OOP_PENALTY:
             penalty = GRANULAR_OOP_PENALTY[(native_role, slot_pos)]
@@ -988,7 +989,7 @@ def aggregate_team_advanced(starters_input, subs_input, team_name="Team", report
             prime = 1.0
         sum_prime += prime
 
-        if (slot_p == 'GK' or slot_grp == 'GK') and p_obj.get('pos') != 'GK' and p_obj.get('role') != 'GK':
+        if (slot_p == 'GK' or slot_grp == 'GK') and p_obj.get('pos') != 'GK' and p_obj.get('role') != 'GK' and 'GK' not in (p_obj.get('alt_roles') or ()):
             has_outfield_in_gk = True
 
     mean_eff = sum(eff_ratings) / n_st

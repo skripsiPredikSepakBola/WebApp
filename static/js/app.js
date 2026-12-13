@@ -187,6 +187,7 @@ function oopPenalty(p, slotRole) {
   if (!p || !slotRole || slotRole === 'SUB') return 0;
   const nr = playerRole(p);
   if (nr === slotRole) return 0;
+  if (Array.isArray(p.alt_roles) && p.alt_roles.includes(slotRole)) return 0;
   const gFrom = roleToGroup(nr);
   const gTo = roleToGroup(slotRole);
   if (slotRole === 'GK' || nr === 'GK') return OOP[gFrom]?.[gTo] ?? 45;
