@@ -35,10 +35,9 @@ jobs:
           FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
         run: |
           if [ -f sync_matches.py ]; then python sync_matches.py; else python web_app_new_v2/sync_matches.py; fi
-      - name: Refresh Vercel Sync Cache (optional)
-        if: env.VERCEL_APP_URL != ''
+      - name: Refresh Vercel Sync Cache
         env:
-          VERCEL_APP_URL: ${{ vars.VERCEL_APP_URL }}
+          VERCEL_APP_URL: ${{ vars.VERCEL_APP_URL || 'https://pitch.murfidya.app' }}
         run: |
           curl --retry 2 --max-time 60 -fsS -X POST "${VERCEL_APP_URL%/}/api/sync" || true
           echo ""

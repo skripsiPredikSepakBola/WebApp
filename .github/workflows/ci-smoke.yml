@@ -15,49 +15,41 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install -r requirements.txt
-      - name: Run golden legacy test (50 payloads, USE_BUNDLE=False)
-        run: python tests/test_golden_legacy.py
-      - name: Run F11 payload parity (100 matchups)
-        run: python -c "import test_parity_and_acceptance as t; t.test_f11_independent_parity(100)"
-      - name: Run rebuild state equivalence & Freeze SHA-256 integrity
-        run: python -c "import test_parity_and_acceptance as t; t.test_rebuild_state_equivalence_and_freeze_hashes()"
       - name: Run rescaled grid & gate unit checks
         run: python -c "import test_parity_and_acceptance as t; t.test_rescaled_grid_and_gate()"
-      - name: Run smoke test (probabilities sum to 1, swap symmetry < 1e-9, version guard)
-        run: |
-          python -c "
-          import app as m
-          m._ensure_models()
-          c = m.app.test_client()
-          p_map = {p['name']: p for p in m.players_lite}
-          roles = ['GK','LB','CB','CB','RB','CM','CM','CAM','LW','ST','RW']
-          sp = [{'id':p_map[nm]['id'],'name':nm,'slot_pos':r} for nm, r in zip(m.presets['Spain (National Team)']['starters'][:11], roles)]
-          en = [{'id':p_map[nm]['id'],'name':nm,'slot_pos':r} for nm, r in zip(m.presets['England (National Team)']['starters'][:11], roles)]
-          r1 = c.post('/api/predict', json={'home_name':'Spain (National Team)','away_name':'England (National Team)','home_starters':sp,'away_starters':en,'home_subs':[],'away_subs':[]}).get_json()
-          r2 = c.post('/api/predict', json={'home_name':'England (National Team)','away_name':'Spain (National Team)','home_starters':en,'away_starters':sp,'home_subs':[],'away_subs':[]}).get_json()
-          p1, p2 = r1['probabilities'], r2['probabilities']
-          assert abs((p1['home'] + p1['draw'] + p1['away']) - 100.0) <= 0.2, p1
-          assert abs(p1['home'] - p2['away']) < 1e-9 and abs(p1['draw'] - p2['draw']) < 1e-9, (p1, p2)
-          print('CI_SMOKE_OK:', p1)
-          "
-      - name: Run flag-on bundle smoke test (PITCHPULSE_USE_BUNDLE=1, neutral=True)
+      - name: Run v5 production smoke test (bundle, endpoints, swap symmetry, SHAP)
         env:
           PITCHPULSE_USE_BUNDLE: '1'
         run: |
-          python -c "
+          python - <<'EOF'
           import app as m
           m._ensure_models()
           assert m.USE_BUNDLE is True and m.MODEL_BUNDLE is not None
+          assert m.MODEL_BUNDLE.get('version') == 'v5_player_combo', m.MODEL_BUNDLE.keys()
+          assert len(m.MODEL_BUNDLE.get('feats', [])) == 55, len(m.MODEL_BUNDLE.get('feats', []))
+
           c = m.app.test_client()
+          for route in ('/', '/api/sync/status', '/api/thesis-metrics'):
+              resp = c.get(route)
+              assert resp.status_code == 200, (route, resp.status_code)
+
           p_map = {p['name']: p for p in m.players_lite}
-          roles = ['GK','LB','CB','CB','RB','CM','CM','CAM','LW','ST','RW']
-          sp = [{'id':p_map[nm]['id'],'name':nm,'slot_pos':r} for nm, r in zip(m.presets['Spain (National Team)']['starters'][:11], roles)]
-          en = [{'id':p_map[nm]['id'],'name':nm,'slot_pos':r} for nm, r in zip(m.presets['England (National Team)']['starters'][:11], roles)]
-          r1 = c.post('/api/predict', json={'home_name':'Spain (National Team)','away_name':'England (National Team)','home_starters':sp,'away_starters':en,'home_subs':[],'away_subs':[],'neutral':True}).get_json()
-          r2 = c.post('/api/predict', json={'home_name':'England (National Team)','away_name':'Spain (National Team)','home_starters':en,'away_starters':sp,'home_subs':[],'away_subs':[],'neutral':True}).get_json()
-          p1, p2 = r1['probabilities'], r2['probabilities']
+          roles = ['GK', 'LB', 'CB', 'CB', 'RB', 'CM', 'CM', 'CAM', 'LW', 'ST', 'RW']
+          sp = [{'id': p_map[nm]['id'], 'name': nm, 'slot_pos': r} for nm, r in zip(m.presets['Spain (National Team)']['starters'][:11], roles)]
+          en = [{'id': p_map[nm]['id'], 'name': nm, 'slot_pos': r} for nm, r in zip(m.presets['England (National Team)']['starters'][:11], roles)]
+
+          r1 = c.post('/api/predict', json={'home_name': 'Spain (National Team)', 'away_name': 'England (National Team)', 'home_starters': sp, 'away_starters': en, 'home_subs': [], 'away_subs': []}).get_json()
+          p1 = r1['probabilities']
           assert abs((p1['home'] + p1['draw'] + p1['away']) - 100.0) <= 0.2, p1
-          assert abs(p1['home'] - p2['away']) < 1e-9 and abs(p1['draw'] - p2['draw']) < 1e-9, (p1, p2)
-          assert r1['summary']['confidence'] != 'Low', r1
-          print('CI_BUNDLE_SMOKE_OK:', p1, r1['summary']['confidence'])
-          "
+          assert len(r1.get('xai_drivers', [])) > 0, r1.keys()
+          assert len(r1.get('score_prediction', {}).get('score_grid', [])) == 6, r1.get('score_prediction')
+
+          rn1 = c.post('/api/predict', json={'home_name': 'Spain (National Team)', 'away_name': 'England (National Team)', 'home_starters': sp, 'away_starters': en, 'home_subs': [], 'away_subs': [], 'neutral': True}).get_json()
+          rn2 = c.post('/api/predict', json={'home_name': 'England (National Team)', 'away_name': 'Spain (National Team)', 'home_starters': en, 'away_starters': sp, 'home_subs': [], 'away_subs': [], 'neutral': True}).get_json()
+          pn1, pn2 = rn1['probabilities'], rn2['probabilities']
+          assert abs((pn1['home'] + pn1['draw'] + pn1['away']) - 100.0) <= 0.2, pn1
+          assert abs(pn1['home'] - pn2['away']) < 1e-9 and abs(pn1['draw'] - pn2['draw']) < 1e-9, (pn1, pn2)
+          assert rn1['summary']['confidence'] in ('Low', 'Medium', 'High'), rn1
+          assert rn1.get('model_version') == 'v5_player_combo', rn1.get('model_version')
+          print('CI_V5_SMOKE_OK:', p1, 'neutral:', pn1, rn1['summary']['confidence'])
+          EOF

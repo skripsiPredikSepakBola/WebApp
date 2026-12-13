@@ -304,6 +304,38 @@ function wireQuickChips() {
   });
 }
 
+const INITIAL_MARQUEE_MATCHUPS = [
+  ['Spain (National Team)', 'England (National Team)'],
+  ['Argentina (National Team)', 'France (National Team)'],
+  ['Real Madrid', 'FC Barcelona'],
+  ['Arsenal FC', 'Manchester City'],
+  ['Liverpool FC', 'Manchester United'],
+  ['Bayern Munich', 'Borussia Dortmund'],
+  ['Inter Milan', 'AC Milan'],
+  ['Paris Saint-Germain', 'Olympique Marseille'],
+  ['Brazil (National Team)', 'Germany (National Team)'],
+  ['Portugal (National Team)', 'Netherlands (National Team)'],
+  ['Indonesia (National Team)', 'Thailand (National Team)'],
+  ['Persib Bandung', 'Persija Jakarta'],
+];
+
+function pickInitialMatchup() {
+  const pool = INITIAL_MARQUEE_MATCHUPS.filter(([h, a]) => presets[h] && presets[a]);
+  if (!pool.length) return ['Spain (National Team)', 'England (National Team)'];
+  let lastKey = '';
+  try {
+    lastKey = sessionStorage.getItem('pp_last_init_matchup') || '';
+  } catch (_) {}
+  const candidates = pool.length > 1
+    ? pool.filter(([h, a]) => `${h}::${a}` !== lastKey)
+    : pool;
+  const choice = candidates[Math.floor(Math.random() * candidates.length)];
+  try {
+    sessionStorage.setItem('pp_last_init_matchup', `${choice[0]}::${choice[1]}`);
+  } catch (_) {}
+  return choice;
+}
+
 async function init() {
   const [pBoot, pr, cat, pMeta] = await Promise.all([
     fetch('/api/players?mode=boot').then(r => r.json()),
@@ -537,8 +569,9 @@ async function init() {
     if (p?.id) openPlayerInspector(p.id);
   };
 
-  loadPreset('home', 'Spain (National Team)');
-  loadPreset('away', 'England (National Team)');
+  const [initHome, initAway] = pickInitialMatchup();
+  loadPreset('home', initHome);
+  loadPreset('away', initAway);
   predict();
 
   // Phase 2: Load full 71,161-player index in background without blocking initial boot
