@@ -3,7 +3,7 @@
     "web": {
       "root": ".",
       "entrypoint": "app.py",
-      "ignoreCommand": "git diff --quiet HEAD^ HEAD -- ':!reports/'"
+      "ignoreCommand": "git diff --quiet HEAD^ HEAD -- ':!reports/' ':!.github/'"
     }
   },
   "rewrites": [
