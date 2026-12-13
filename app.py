@@ -41,7 +41,11 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.abspath(os.path.join(BASE_DIR, '.'))
 ROOT_DIR = os.path.abspath(os.path.join(BASE_DIR, '..'))
 STARTUP_CACHE_PATH = os.path.join(DATA_DIR, 'startup_cache.joblib')
-VALID_FORMATIONS = ('4-3-3', '4-2-3-1', '4-4-2', '3-5-2', '3-4-3', '5-3-2', '5-4-1', '4-1-4-1')
+VALID_FORMATIONS = (
+    '4-3-3', '4-3-3 (Attack)', '4-2-3-1', '4-2-3-1 (Holding)',
+    '4-4-2', '4-4-2 (Diamond)', '4-3-1-2', '4-3-2-1',
+    '3-5-2', '3-4-3', '3-4-2-1', '5-3-2', '5-4-1', '4-1-4-1',
+)
 
 SUB_POS_TO_ROLE = {
     'Goalkeeper': 'GK',
@@ -66,14 +70,20 @@ ROLE_TO_GROUP = {
     'LW': 'ATT', 'RW': 'ATT', 'CF': 'ATT', 'ST': 'ATT',
 }
 FORMATION_ROLES = {
-    '4-3-3':   ['GK', 'LB', 'CB', 'CB', 'RB', 'CM', 'CDM', 'CM', 'LW', 'ST', 'RW'],
-    '4-2-3-1': ['GK', 'LB', 'CB', 'CB', 'RB', 'CDM', 'CDM', 'LW', 'CAM', 'RW', 'ST'],
-    '4-4-2':   ['GK', 'LB', 'CB', 'CB', 'RB', 'LM', 'CM', 'CM', 'RM', 'ST', 'CF'],
-    '3-5-2':   ['GK', 'CB', 'CB', 'CB', 'LM', 'CDM', 'CAM', 'CM', 'RM', 'ST', 'CF'],
-    '3-4-3':   ['GK', 'CB', 'CB', 'CB', 'LM', 'CM', 'CM', 'RM', 'LW', 'ST', 'RW'],
-    '5-3-2':   ['GK', 'LB', 'CB', 'CB', 'CB', 'RB', 'CM', 'CDM', 'CM', 'ST', 'CF'],
-    '5-4-1':   ['GK', 'LB', 'CB', 'CB', 'CB', 'RB', 'LM', 'CM', 'CM', 'RM', 'ST'],
-    '4-1-4-1': ['GK', 'LB', 'CB', 'CB', 'RB', 'CDM', 'LM', 'CM', 'CM', 'RM', 'ST'],
+    '4-3-3':             ['GK', 'LB', 'CB', 'CB', 'RB', 'CM', 'CDM', 'CM', 'LW', 'ST', 'RW'],
+    '4-3-3 (Attack)':    ['GK', 'LB', 'CB', 'CB', 'RB', 'CM', 'CAM', 'CM', 'LW', 'ST', 'RW'],
+    '4-2-3-1':           ['GK', 'LB', 'CB', 'CB', 'RB', 'CM', 'CM', 'LW', 'CAM', 'RW', 'ST'],
+    '4-2-3-1 (Holding)': ['GK', 'LB', 'CB', 'CB', 'RB', 'CDM', 'CDM', 'LW', 'CAM', 'RW', 'ST'],
+    '4-4-2':             ['GK', 'LB', 'CB', 'CB', 'RB', 'LM', 'CM', 'CM', 'RM', 'ST', 'CF'],
+    '4-4-2 (Diamond)':   ['GK', 'LB', 'CB', 'CB', 'RB', 'CDM', 'CM', 'CM', 'CAM', 'ST', 'CF'],
+    '4-3-1-2':           ['GK', 'LB', 'CB', 'CB', 'RB', 'CM', 'CDM', 'CM', 'CAM', 'ST', 'ST'],
+    '4-3-2-1':           ['GK', 'LB', 'CB', 'CB', 'RB', 'CM', 'CDM', 'CM', 'CAM', 'CAM', 'ST'],
+    '3-5-2':             ['GK', 'CB', 'CB', 'CB', 'LM', 'CDM', 'CAM', 'CM', 'RM', 'ST', 'CF'],
+    '3-4-3':             ['GK', 'CB', 'CB', 'CB', 'LM', 'CM', 'CM', 'RM', 'LW', 'ST', 'RW'],
+    '3-4-2-1':           ['GK', 'CB', 'CB', 'CB', 'LM', 'CM', 'CM', 'RM', 'CAM', 'CAM', 'ST'],
+    '5-3-2':             ['GK', 'LB', 'CB', 'CB', 'CB', 'RB', 'CM', 'CDM', 'CM', 'ST', 'CF'],
+    '5-4-1':             ['GK', 'LB', 'CB', 'CB', 'CB', 'RB', 'LM', 'CM', 'CM', 'RM', 'ST'],
+    '4-1-4-1':           ['GK', 'LB', 'CB', 'CB', 'RB', 'CDM', 'LM', 'CM', 'CM', 'RM', 'ST'],
 }
 GRANULAR_OOP_PENALTY = {
     ('ST', 'CF'): 1, ('CF', 'ST'): 1,
@@ -1160,9 +1170,8 @@ def _normalize_formation(f):
     if cand in VALID_FORMATIONS:
         return cand
     remap = {
-        '4-3-2-1': '4-2-3-1', '4-1-2-1-2': '4-4-2', '4-3-1-2': '4-4-2',
-        '4-2-2-2': '4-4-2', '4-4-1-1': '4-4-2', '4-5-1': '4-1-4-1',
-        '3-4-2-1': '3-4-3', '3-4-1-2': '3-5-2', '3-1-4-2': '3-5-2',
+        '4-1-2-1-2': '4-4-2 (Diamond)', '4-2-2-2': '4-4-2', '4-4-1-1': '4-4-2',
+        '4-5-1': '4-1-4-1', '3-4-1-2': '3-5-2', '3-1-4-2': '3-5-2',
         '5-2-3': '3-4-3', '5-2-2-1': '5-4-1', '5-3-1-1': '5-3-2',
     }
     if cand in remap:
@@ -2392,16 +2401,6 @@ def import_xlsx():
                             k += 1
             i += 1
 
-        FORMATION_ROLES = {
-            '4-3-3': ['GK', 'LB', 'CB', 'CB', 'RB', 'CM', 'CDM', 'CM', 'LW', 'ST', 'RW'],
-            '4-2-3-1': ['GK', 'LB', 'CB', 'CB', 'RB', 'CDM', 'CDM', 'LW', 'CAM', 'RW', 'ST'],
-            '4-4-2': ['GK', 'LB', 'CB', 'CB', 'RB', 'LM', 'CM', 'CM', 'RM', 'ST', 'CF'],
-            '3-5-2': ['GK', 'CB', 'CB', 'CB', 'LM', 'CDM', 'CAM', 'CM', 'RM', 'ST', 'CF'],
-            '3-4-3': ['GK', 'CB', 'CB', 'CB', 'LM', 'CM', 'CM', 'RM', 'LW', 'ST', 'RW'],
-            '5-3-2': ['GK', 'LB', 'CB', 'CB', 'CB', 'RB', 'CM', 'CDM', 'CM', 'ST', 'CF'],
-            '5-4-1': ['GK', 'LB', 'CB', 'CB', 'CB', 'RB', 'LM', 'CM', 'CM', 'RM', 'ST'],
-            '4-1-4-1': ['GK', 'LB', 'CB', 'CB', 'RB', 'CDM', 'LM', 'CM', 'CM', 'RM', 'ST'],
-        }
         from collections import Counter
         def _infer_formation(slots):
             roles = [str(s.get('slot_pos') or '').upper() for s in slots if s.get('slot_pos')]

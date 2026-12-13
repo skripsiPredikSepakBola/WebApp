@@ -217,6 +217,22 @@ def test_outfield_in_gk_and_adversarial_inputs(client, p_map):
     eff_gk, pen_gk = m.calculate_player_effective_rating({"pos": "ATT", "role": "ST", "rating": 80}, "GK")
     assert pen_gk >= 40 and eff_gk < 45.0, (eff_gk, pen_gk)
 
+    # 12. Frontend FORMATION_LAYOUTS <-> Backend FORMATION_ROLES exact 1-to-1 parity
+    with open(os.path.join(ROOT, "static", "js", "app.js"), "r", encoding="utf-8") as f:
+        js_src = f.read()
+    fl_m = re.search(r"const FORMATION_LAYOUTS\s*=\s*\{([\s\S]*?)\n\};", js_src)
+    assert fl_m, "FORMATION_LAYOUTS not found in app.js"
+    js_formations = {}
+    for fm, body in re.findall(r"'([^']+)'\s*:\s*\[([\s\S]*?)\]", fl_m.group(1)):
+        js_formations[fm] = re.findall(r"role:\s*'([^']+)'", body)
+    assert set(js_formations.keys()) == set(m.FORMATION_ROLES.keys()), (
+        set(js_formations.keys()) ^ set(m.FORMATION_ROLES.keys())
+    )
+    for fname, f_roles in m.FORMATION_ROLES.items():
+        assert len(f_roles) == 11, (fname, f_roles)
+        assert js_formations[fname] == f_roles, (fname, js_formations[fname], f_roles)
+    assert m.FORMATION_ROLES["4-2-3-1"].count("CM") == 2, m.FORMATION_ROLES["4-2-3-1"]
+
 
 def _build_side_pair(p_map, h, a):
     h_st, _ = _build_side(p_map, h)
