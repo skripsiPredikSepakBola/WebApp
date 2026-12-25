@@ -315,11 +315,11 @@
     "tier_known": true
   },
   "IN1L": {
-    "n": 1672,
-    "goals": 4538.0,
-    "home": 731.0,
-    "avg_goals": 2.7126,
-    "home_win": 0.4386,
+    "n": 1673,
+    "goals": 4542.0,
+    "home": 732.0,
+    "avg_goals": 2.7133,
+    "home_win": 0.4389,
     "tier": 0.76,
     "tier_known": true
   },
@@ -594,11 +594,11 @@
     "tier_known": true
   },
   "THA1": {
-    "n": 1543,
-    "goals": 4382.0,
+    "n": 1545,
+    "goals": 4389.0,
     "home": 713.0,
-    "avg_goals": 2.8239,
-    "home_win": 0.4607,
+    "avg_goals": 2.8246,
+    "home_win": 0.4602,
     "tier": 0.78,
     "tier_known": true
   },
