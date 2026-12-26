@@ -702,11 +702,11 @@
     "tier_known": true
   },
   "VIE1": {
-    "n": 1009,
-    "goals": 2544.0,
-    "home": 436.0,
-    "avg_goals": 2.5509,
-    "home_win": 0.4351,
+    "n": 1010,
+    "goals": 2551.0,
+    "home": 437.0,
+    "avg_goals": 2.5545,
+    "home_win": 0.4355,
     "tier": 0.76,
     "tier_known": true
   }
