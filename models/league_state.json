@@ -279,11 +279,11 @@
     "tier_known": true
   },
   "GB1": {
-    "n": 5490,
-    "goals": 15364.0,
+    "n": 5493,
+    "goals": 15371.0,
     "home": 2442.0,
-    "avg_goals": 2.7951,
-    "home_win": 0.445,
+    "avg_goals": 2.7948,
+    "home_win": 0.4448,
     "tier": 1.0,
     "tier_known": true
   },
@@ -441,11 +441,11 @@
     "tier_known": true
   },
   "PO1": {
-    "n": 4268,
-    "goals": 11078.0,
+    "n": 4269,
+    "goals": 11082.0,
     "home": 1877.0,
-    "avg_goals": 2.6003,
-    "home_win": 0.4402,
+    "avg_goals": 2.6006,
+    "home_win": 0.4401,
     "tier": 0.9,
     "tier_known": true
   },
