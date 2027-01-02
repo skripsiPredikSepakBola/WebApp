@@ -279,11 +279,11 @@
     "tier_known": true
   },
   "GB1": {
-    "n": 5500,
-    "goals": 15397.0,
-    "home": 2443.0,
-    "avg_goals": 2.796,
-    "home_win": 0.4444,
+    "n": 5501,
+    "goals": 15401.0,
+    "home": 2444.0,
+    "avg_goals": 2.7962,
+    "home_win": 0.4445,
     "tier": 1.0,
     "tier_known": true
   },
